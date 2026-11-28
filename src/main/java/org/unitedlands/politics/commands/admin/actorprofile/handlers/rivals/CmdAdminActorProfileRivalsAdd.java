@@ -56,6 +56,11 @@ public class CmdAdminActorProfileRivalsAdd implements UnitedCommandExecutor {
             return;
         }
 
+        if (rival.getUuid().equals(actor.getUuid())) {
+            United.messenger().send(sender, "errors.actorprofile.self-reference");
+            return;
+        }
+
         var actorRivals = profile.getRivals();
         if (actorRivals != null) {
             if (actorRivals.stream().filter(r -> r.equals(rival.getUuid())).findAny().orElse(null) != null) {

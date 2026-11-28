@@ -82,7 +82,8 @@ public class CmdAdminActorProfileEdit implements UnitedCommandExecutor {
                 var reactionRemoveComponent = MiniMessage.miniMessage()
                         .deserialize(" <dark_gray>[<red>-</red>]</dark_gray>")
                         .clickEvent(ClickEvent.runCommand(
-                                "/upa actorprofile reactions remove " + actor.getName() + " " + reaction.getEventKey()));
+                                "/upa actorprofile reactions remove " + actor.getName() + " " + reaction.getEventKey() + " "
+                                        + reaction.getReactionReputationKey()));
 
                 United.messenger().send(sender, reactionComponent.append(reactionRemoveComponent));
             }

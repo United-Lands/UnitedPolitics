@@ -21,7 +21,9 @@ errors:
     no-profile: "<error>This actor doesn't have a profile yet, use <em>create</em> to create one.</error>"
     existing-record: "<error>A profile for that actor already exists.</error>"
     reaction-exists: "<error>There already is a record with this event key and reaction.</error>"
-    reaction-missing: "<error>No record with the given event key found.</error>"
+    reaction-missing: "<error>No record with the given event key and reaction found.</error>"
+    unknown-event: "<error>Unknown event key '{1}'.</error>"
+    self-reference: "<error>An actor can't be its own rival or partner.</error>"
     rival-exists: "<error>There already is a record with this rival.</error>"
     rival-missing: "<error>No record with the given rival found.</error>"
     partner-exists: "<error>There already is a record with this partner.</error>"
@@ -32,6 +34,7 @@ errors:
   treaty:
     unknown-type: "<error>Unknown treaty type: {1}</error>"
     unknown-treaty: "<error>No treaty named '{1}' found.</error>"
+    name-exists: "<error>A treaty named '{1}' already exists.</error>"
     already-member: "<error>{1} is already a member of this treaty.</error>"
   opinion:
     no-town: '<error>You must be in a town to use this command without a target. Use "/opinion <town/nation> <target_town/target_nation>"</error>'

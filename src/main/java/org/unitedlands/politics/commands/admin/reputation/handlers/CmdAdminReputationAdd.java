@@ -59,11 +59,15 @@ public class CmdAdminReputationAdd implements UnitedCommandExecutor {
 
         var key = args[2];
 
-        double modifier = 0;
+        double modifier;
         try {
             modifier = Double.parseDouble(args[3]);
         } catch (Exception ex) {
+            modifier = Double.NaN;
+        }
+        if (!Double.isFinite(modifier)) {
             United.messenger().send(sender, "errors.general.number-format-error", args[3]);
+            return;
         }
 
         ReputationScoreEntry entry = ReputationManager.instance().getReputationScoreEntryWithKey(observer.getUuid(),

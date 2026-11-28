@@ -12,7 +12,7 @@ import org.unitedlands.utils.United;
     parent = CmdDiplomacyEmbargo.class,
     name = "list",
     description = "Command for listing embargoes",
-    usage = "/diplomacy embargo remove <country>"
+    usage = "/diplomacy embargo list"
 )
 
 public class CmdDiplomacyEmbargoList extends DiplomacyCommandHandler {

@@ -5,6 +5,7 @@ import java.util.List;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.unitedlands.annotations.UnitedSubCommand;
+import org.unitedlands.politics.classes.configs.RecordDefinitionConfig;
 import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.managers.ActorProfileManager;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
@@ -15,7 +16,7 @@ import org.unitedlands.utils.United;
 @UnitedSubCommand(
     parent = CmdAdminActorProfileReactions.class,
     name = "remove",
-    usage = "/upa actorprofile reactions create <actor> <event>",
+    usage = "/upa actorprofile reactions remove <actor> <event> <reaction>",
     catchAll = true
 )
 public class CmdAdminActorProfileReactionsRemove implements UnitedCommandExecutor {
@@ -24,13 +25,15 @@ public class CmdAdminActorProfileReactionsRemove implements UnitedCommandExecuto
     public List<String> handleTab(CommandSender sender, String[] args) {
         if (args.length == 2) {
             return UnitedPoliticsConfig.get().eventKeys();
+        } else if (args.length == 3) {
+            return RecordDefinitionConfig.get().recordDefinitions().keys().stream().toList();
         }
         return new ArrayList<>();
     }
 
     @Override
     public void handleCommand(CommandSender sender, String[] args) {
-        if (args.length != 2) {
+        if (args.length != 3) {
             sendUsage(sender);
             return;
         }
@@ -50,9 +53,12 @@ public class CmdAdminActorProfileReactionsRemove implements UnitedCommandExecuto
         var actorReactions = profile.getEventReactions();
 
         var eventKey = args[1];
+        var reactionRecordKey = args[2];
 
         if (actorReactions != null) {
-            var reaction = actorReactions.stream().filter(r -> r.getEventKey().equals(eventKey)).findAny().orElse(null);
+            var reaction = actorReactions.stream()
+                    .filter(r -> r.getEventKey().equals(eventKey) && r.getReactionReputationKey().equals(reactionRecordKey))
+                    .findAny().orElse(null);
             if (reaction != null) {
 
                 actorReactions.remove(reaction);

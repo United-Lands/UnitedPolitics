@@ -2,6 +2,7 @@ package org.unitedlands.politics.commands.admin.treaty.handlers;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.bukkit.command.CommandSender;
@@ -33,9 +34,9 @@ public class CmdAdminTreatyCreate implements UnitedCommandExecutor {
             return;
         }
 
-        var type = TreatyType.ALLIANCE;
+        TreatyType type;
         try {
-            type = TreatyType.valueOf(args[0]);
+            type = TreatyType.valueOf(args[0].toUpperCase(Locale.ROOT));
         } catch (Exception ex) {
             United.messenger().send(sender, "errors.treaty.unknown-type", args[0]);
             return;
@@ -48,6 +49,11 @@ public class CmdAdminTreatyCreate implements UnitedCommandExecutor {
         }
 
         var name = args[2];
+
+        if (TreatyManager.instance().getTreaties().stream().anyMatch(t -> t.getName().equalsIgnoreCase(name))) {
+            United.messenger().send(sender, "errors.treaty.name-exists", name);
+            return;
+        }
 
         var treaty = new Treaty();
         treaty.setUuid(UUID.randomUUID());

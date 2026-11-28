@@ -56,10 +56,23 @@ public class CmdAdminActorProfileReactionsCreate implements UnitedCommandExecuto
         var eventKey = args[1];
         var reactionRecordKey = args[2];
 
-        double amount = 0;
+        if (!UnitedPoliticsConfig.get().eventKeys().contains(eventKey)) {
+            United.messenger().send(sender, "errors.actorprofile.unknown-event", eventKey);
+            return;
+        }
+
+        if (!RecordDefinitionConfig.get().recordDefinitions().has(reactionRecordKey)) {
+            United.messenger().send(sender, "errors.reputation.unknown-key", reactionRecordKey);
+            return;
+        }
+
+        double amount;
         try {
             amount = Double.parseDouble(args[3]);
         } catch (Exception ex) {
+            amount = Double.NaN;
+        }
+        if (!Double.isFinite(amount)) {
             United.messenger().send(sender, "errors.general.number-format-error", args[3]);
             return;
         }
