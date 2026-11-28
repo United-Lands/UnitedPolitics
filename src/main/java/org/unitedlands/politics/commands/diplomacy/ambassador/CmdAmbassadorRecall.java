@@ -24,8 +24,8 @@ public class CmdAmbassadorRecall extends DiplomacyCommandHandler {
     public List<String> handleTab(CommandSender sender, String[] args) {
         switch (args.length) 
         {
-            case 1: 
-                var context = validate(sender, "politics.ambassador");
+            case 1:
+                var context = validate(sender, "politics.ambassador", false);
                 if (context != null) {
                     var record = DiplomacyManager.instance().getOrCreateDiplomacyRecord(context.country());
                     return record.getAmbassadors().keySet().stream().map(Citizen::getName).toList();
@@ -64,12 +64,26 @@ public class CmdAmbassadorRecall extends DiplomacyCommandHandler {
         var targetCountry = record.getAmbassadorCountry(citizen);
 
         Confirmation confirmation = new Confirmation("ambassador-recalled");
-        confirmation.setRunnable(() -> { 
+        confirmation.setValidator(() -> {
+            if (!revalidate(context, "politics.ambassador", context.player()))
+                return false;
+            var currentRecord = DiplomacyManager.instance().getOrCreateDiplomacyRecord(context.country());
+            if (!currentRecord.isAmbassador(citizen) || !targetCountry.equals(currentRecord.getAmbassadorCountry(citizen))) {
+                United.messenger().send(context.player(), "errors.ambassador.citizen-is-not-ambassador", citizen.getName());
+                return false;
+            }
+            return true;
+        });
+        confirmation.setRunnable(() -> {
 
-            record.removeAmbassador(citizen);
-            record.save();
+            var currentRecord = DiplomacyManager.instance().getOrCreateDiplomacyRecord(context.country());
+            currentRecord.removeAmbassador(citizen);
+            currentRecord.save();
 
-            var entry = ReputationManager.instance().getOrCreateReputationScoreEntry(targetCountry.getUuid(), citizen.getCountry().getUuid(), "ambassador-recalled");
+            var ambassadorEntry = ReputationManager.instance().getReputationScoreEntryWithKey(targetCountry.getUuid(), context.country().getUuid(), "ambassador");
+            ReputationManager.instance().removeReputationEntry(ambassadorEntry);
+
+            var entry = ReputationManager.instance().getOrCreateReputationScoreEntry(targetCountry.getUuid(), context.country().getUuid(), "ambassador-recalled");
             if (entry != null) {
                 ReputationManager.instance().resetToDefault(entry);
                 ReputationManager.instance().addOrUpdateReputationScoreEntry(entry);

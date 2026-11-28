@@ -23,8 +23,8 @@ public class CmdDiplomacyEmbargoRemove extends DiplomacyCommandHandler {
     public List<String> handleTab(CommandSender sender, String[] args) {
         switch (args.length) 
         {
-            case 1: 
-                var context = validate(sender, "politics.embargo");
+            case 1:
+                var context = validate(sender, "politics.embargo", false);
                 if (context != null) {
                     var record = DiplomacyManager.instance().getOrCreateDiplomacyRecord(context.country());
                     return record.getEmbargoes().stream().map(Country::getName).toList();

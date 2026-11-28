@@ -38,6 +38,7 @@ errors:
     target-not-found: "<error>Target {1} not found.</error>"
   pay:
     same-entity: <error>Source and target can't be the same.</error>
+    own-territory: <error>{1} belongs to your own country.</error>
     insufficient-funds: <error>Not enough money.</error>
     invalid-amount: "<error>'{1}' is not a valid amount. Please enter a positive number.</error>"
   trade:

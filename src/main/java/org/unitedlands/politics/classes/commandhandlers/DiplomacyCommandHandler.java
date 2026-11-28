@@ -7,6 +7,9 @@ import org.bukkit.entity.Player;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.unitedlands.UnitedLands;
 import org.unitedlands.unitedlands.classes.Country;
+import org.unitedlands.unitedlands.classes.GeopolObject;
+import org.unitedlands.unitedlands.classes.Region;
+import org.unitedlands.unitedlands.classes.Settlement;
 import org.unitedlands.unitedlands.managers.PermissionManager;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.utils.United;
@@ -29,21 +32,28 @@ public class DiplomacyCommandHandler implements UnitedCommandExecutor {
     }
 
     protected DiplomacyCommandHandlerContext validate(CommandSender sender, String permission) {
+        return validate(sender, permission, true);
+    }
+
+    protected DiplomacyCommandHandlerContext validate(CommandSender sender, String permission, boolean notify) {
 
         if (!(sender instanceof Player player)) {
-            United.messenger().send(sender, "errors.general.player-only");
+            if (notify)
+                United.messenger().send(sender, "errors.general.player-only");
             return null;
         }
 
         var nation = UnitedLandsDataManager.instance().getCountry(player);
         if (nation == null) {
-            United.messenger().send(sender, "errors.general.no-nation-resident");
+            if (notify)
+                United.messenger().send(sender, "errors.general.no-nation-resident");
             return null;
         }
 
         if (permission != null) {
             if (!PermissionManager.instance().hasRankPermission(permission, player)) {
-                United.messenger().send(player, "general-errors.no-permission", UnitedLands.instance());
+                if (notify)
+                    United.messenger().send(player, "general-errors.no-permission", UnitedLands.instance());
                 return null;
             }
         }
@@ -51,6 +61,26 @@ public class DiplomacyCommandHandler implements UnitedCommandExecutor {
         return new DiplomacyCommandHandlerContext(player, nation);
     }
 
+    protected boolean revalidate(DiplomacyCommandHandlerContext context, String permission, CommandSender recipient) {
 
+        var nation = UnitedLandsDataManager.instance().getCountry(context.player());
+        boolean valid = nation != null && nation.equals(context.country());
+
+        if (valid && permission != null)
+            valid = PermissionManager.instance().hasRankPermission(permission, context.player());
+
+        if (!valid)
+            United.messenger().send(recipient, "confirmation.conditions-changed", UnitedLands.instance());
+
+        return valid;
+    }
+
+    protected boolean belongsToCountry(Country country, GeopolObject object) {
+        if (object instanceof Settlement settlement)
+            return country.equals(settlement.getCountry());
+        if (object instanceof Region region)
+            return country.equals(region.getCountry());
+        return false;
+    }
 
 }

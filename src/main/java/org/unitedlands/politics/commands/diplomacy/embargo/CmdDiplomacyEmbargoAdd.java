@@ -57,6 +57,15 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
         }
 
         var confirmation = new Confirmation("embargo");
+        confirmation.setValidator(() -> {
+            if (!revalidate(context, "politics.embargo", context.player()))
+                return false;
+            if (DiplomacyManager.instance().embargoExists(context.country(), targetCountry)) {
+                United.messenger().send(context.player(), "errors.embargo.exists");
+                return false;
+            }
+            return true;
+        });
         confirmation.setRunnable(() -> {
             var record = DiplomacyManager.instance().getOrCreateDiplomacyRecord(context.country());
             record.addEmbargo(targetCountry);

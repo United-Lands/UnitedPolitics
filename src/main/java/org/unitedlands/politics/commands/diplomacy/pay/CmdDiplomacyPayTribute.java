@@ -50,6 +50,11 @@ public class CmdDiplomacyPayTribute extends DiplomacyCommandHandler {
             return;
         }
 
+        if (belongsToCountry(context.country(), target)) {
+            United.messenger().send(sender, "errors.pay.own-territory", target.getCleanName());
+            return;
+        }
+
         double amount = 0;
         try {
             amount = Double.parseDouble(args[1]);

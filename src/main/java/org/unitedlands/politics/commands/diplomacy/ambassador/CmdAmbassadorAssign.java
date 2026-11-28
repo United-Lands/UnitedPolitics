@@ -4,13 +4,16 @@ import java.util.List;
 
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.classes.commandhandlers.DiplomacyCommandHandler;
 import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.managers.DiplomacyManager;
 import org.unitedlands.politics.managers.ReputationManager;
+import org.unitedlands.unitedlands.UnitedLands;
 import org.unitedlands.unitedlands.classes.Citizen;
 import org.unitedlands.unitedlands.classes.Confirmation;
+import org.unitedlands.unitedlands.classes.Country;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.unitedlands.managers.UnitedLandsEconomyManager;
 import org.unitedlands.utils.United;
@@ -23,14 +26,15 @@ import org.unitedlands.utils.United;
 )
 public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
 
-    
+    private static final String PERMISSION = "politics.ambassador";
+
     @Override
     public List<String> handleTab(CommandSender sender, String[] args) {
         switch (args.length) {
             case 1:
                 return UnitedLandsDataManager.instance().getCountryNames();
-            case 2: 
-                var context = validate(sender, "politics.ambassador");
+            case 2:
+                var context = validate(sender, PERMISSION, false);
                 if (context != null) {
                     return context.country().getCitizens().stream().map(Citizen::getName).toList();
                 }
@@ -49,7 +53,7 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             return;
         }
 
-        var context = validate(sender, "politics.ambassador");
+        var context = validate(sender, PERMISSION);
         if (context == null)
             return;
         
@@ -59,48 +63,43 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             return;
         }
 
-        if (context.country().equals(targetCountry)) {
-            United.messenger().send(sender, "errors.ambassador.same-country");
-            return;
-        }
-
         var citizen = UnitedLandsDataManager.instance().getCitizen(args[1]);
         if (citizen == null) {
             United.messenger().send(sender, "errors.general.citizen-not-found", args[1]);
             return;
         }
 
-        if (citizen.getCountry() == null || !citizen.getCountry().equals(context.country())) {
-            United.messenger().send(sender, "errors.ambassador.citizen-not-in-own-country", citizen.getName());
+        if (!checkAssign(sender, context.country(), targetCountry, citizen))
             return;
-        }
 
-        if (DiplomacyManager.instance().isAmbassador(citizen)) {
-            United.messenger().send(sender, "errors.ambassador.citizen-is-ambassador", citizen.getName());
+        if (findTargetLeader(sender, targetCountry) == null)
             return;
-        }
-
-        if (DiplomacyManager.instance().hasAmbassador(context.country(), targetCountry)) {
-            United.messenger().send(sender, "errors.ambassador.already-has-ambassador", citizen.getCountry().getName(), targetCountry.getName());
-            return;
-        }
-
-        var targetLeader = targetCountry.getLeader();
-        if (targetLeader == null) {
-            United.messenger().send(sender, "errors.ambassador.target-npc", targetCountry.getName());
-            return;
-        }
-
-        var targetLeaderPlayer = Bukkit.getPlayer(targetLeader.getUuid());
-        if (targetLeaderPlayer == null || !targetLeaderPlayer.isOnline()) {
-            United.messenger().send(sender, "errors.ambassador.target-leader-offline", targetCountry.getName());
-            return;
-        }
 
         Confirmation confirmation = new Confirmation("ambassador-sender");
+        confirmation.setValidator(() -> revalidate(context, PERMISSION, context.player())
+                && checkAssign(context.player(), context.country(), targetCountry, citizen)
+                && findTargetLeader(context.player(), targetCountry) != null);
         confirmation.setRunnable(() -> {
 
+            var targetLeaderPlayer = findTargetLeader(context.player(), targetCountry);
+            if (targetLeaderPlayer == null)
+                return;
+
             Confirmation confirmationTarget = new Confirmation("ambassador-target");
+            confirmationTarget.setValidator(() -> {
+                var currentLeader = targetCountry.getLeader();
+                if (currentLeader == null || !currentLeader.getUuid().equals(targetLeaderPlayer.getUniqueId())) {
+                    United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
+                    return false;
+                }
+                if (!revalidate(context, PERMISSION, targetLeaderPlayer))
+                    return false;
+                if (!checkAssign(context.player(), context.country(), targetCountry, citizen)) {
+                    United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
+                    return false;
+                }
+                return true;
+            });
             confirmationTarget.setRunnable(() -> {
 
                 var record = DiplomacyManager.instance().getOrCreateDiplomacyRecord(context.country());
@@ -128,6 +127,48 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
         .setReceiver(context.player())
         .send();
 
+    }
+
+    private boolean checkAssign(CommandSender recipient, Country country, Country targetCountry, Citizen citizen) {
+
+        if (country.equals(targetCountry)) {
+            United.messenger().send(recipient, "errors.ambassador.same-country");
+            return false;
+        }
+
+        if (citizen.getCountry() == null || !citizen.getCountry().equals(country)) {
+            United.messenger().send(recipient, "errors.ambassador.citizen-not-in-own-country", citizen.getName());
+            return false;
+        }
+
+        if (DiplomacyManager.instance().isAmbassador(citizen)) {
+            United.messenger().send(recipient, "errors.ambassador.citizen-is-ambassador", citizen.getName());
+            return false;
+        }
+
+        if (DiplomacyManager.instance().hasAmbassador(country, targetCountry)) {
+            United.messenger().send(recipient, "errors.ambassador.already-has-ambassador", country.getName(), targetCountry.getName());
+            return false;
+        }
+
+        return true;
+    }
+
+    private Player findTargetLeader(CommandSender recipient, Country targetCountry) {
+
+        var targetLeader = targetCountry.getLeader();
+        if (targetLeader == null) {
+            United.messenger().send(recipient, "errors.ambassador.target-npc", targetCountry.getName());
+            return null;
+        }
+
+        var targetLeaderPlayer = Bukkit.getPlayer(targetLeader.getUuid());
+        if (targetLeaderPlayer == null || !targetLeaderPlayer.isOnline()) {
+            United.messenger().send(recipient, "errors.ambassador.target-leader-offline", targetCountry.getName());
+            return null;
+        }
+
+        return targetLeaderPlayer;
     }
 
 }

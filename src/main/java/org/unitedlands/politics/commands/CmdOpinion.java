@@ -34,10 +34,13 @@ public class CmdOpinion implements UnitedCommandExecutor {
 
     @Override
     public void handleCommand(CommandSender sender, String[] args) {
-        var player = (Player) sender;
-
-        if (args.length == 0) {
+        if (args.length == 0 || args.length > 2) {
             sendUsage(sender);
+            return;
+        }
+
+        if (args.length == 1 && !(sender instanceof Player)) {
+            United.messenger().send(sender, "errors.general.player-only");
             return;
         }
 
@@ -49,7 +52,7 @@ public class CmdOpinion implements UnitedCommandExecutor {
 
         GeopolObject subjectObj = null;
         if (args.length == 1) {
-            subjectObj = UnitedLandsDataManager.instance().getSettlement(player);
+            subjectObj = UnitedLandsDataManager.instance().getSettlement((Player) sender);
         } else if (args.length == 2) {
             subjectObj = UnitedLandsDataManager.instance().getGeopolObject(args[1]);
         }
