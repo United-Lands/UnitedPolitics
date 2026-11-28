@@ -2,6 +2,7 @@ package org.unitedlands.politics.commands.diplomacy.ambassador;
 
 import java.util.List;
 
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.classes.commandhandlers.DiplomacyCommandHandler;
@@ -58,6 +59,11 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             return;
         }
 
+        if (context.country().equals(targetCountry)) {
+            United.messenger().send(sender, "errors.ambassador.same-country");
+            return;
+        }
+
         var citizen = UnitedLandsDataManager.instance().getCitizen(args[1]);
         if (citizen == null) {
             United.messenger().send(sender, "errors.general.citizen-not-found", args[1]);
@@ -85,7 +91,8 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             return;
         }
 
-        if (!targetLeader.getPlayer().isOnline()) {
+        var targetLeaderPlayer = Bukkit.getPlayer(targetLeader.getUuid());
+        if (targetLeaderPlayer == null || !targetLeaderPlayer.isOnline()) {
             United.messenger().send(sender, "errors.ambassador.target-leader-offline", targetCountry.getName());
             return;
         }
@@ -111,7 +118,7 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             })
             .setTitle(United.messenger().get("ambassador.confirm-target", context.country().getDisplayName()))
             .setSender(context.player())
-            .setReceiver(targetLeader.getPlayer())
+            .setReceiver(targetLeaderPlayer)
             .send();
 
         })

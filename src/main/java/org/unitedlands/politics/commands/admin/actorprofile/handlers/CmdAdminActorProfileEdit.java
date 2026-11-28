@@ -82,7 +82,7 @@ public class CmdAdminActorProfileEdit implements UnitedCommandExecutor {
                 var reactionRemoveComponent = MiniMessage.miniMessage()
                         .deserialize(" <dark_gray>[<red>-</red>]</dark_gray>")
                         .clickEvent(ClickEvent.runCommand(
-                                "/upa actorprofile reaction remove " + actor.getName() + " " + reaction.getEventKey()));
+                                "/upa actorprofile reactions remove " + actor.getName() + " " + reaction.getEventKey()));
 
                 United.messenger().send(sender, reactionComponent.append(reactionRemoveComponent));
             }
@@ -90,7 +90,7 @@ public class CmdAdminActorProfileEdit implements UnitedCommandExecutor {
 
         Component reactionAddComponent = MiniMessage.miniMessage()
                 .deserialize("<dark_gray>[<green>+</green>]</dark_gray>")
-                .clickEvent(ClickEvent.suggestCommand("/upa actorprofile reaction create " + actor.getName() + " "));
+                .clickEvent(ClickEvent.suggestCommand("/upa actorprofile reactions create " + actor.getName() + " "));
         United.messenger().send(sender, reactionAddComponent);
 
         // --------------

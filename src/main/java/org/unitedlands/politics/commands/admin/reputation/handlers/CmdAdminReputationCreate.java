@@ -15,7 +15,7 @@ import org.unitedlands.utils.United;
 
 @UnitedSubCommand(
     parent = CmdAdminReputation.class, 
-    name = "add", 
+    name = "create",
     usage = "/upa reputation create <observer> <subject> <key> <amount>",
     catchAll = true
 )

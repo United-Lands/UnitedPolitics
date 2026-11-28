@@ -66,13 +66,18 @@ public class CmdAdminAmbassadorRemove implements UnitedCommandExecutor {
             return;
         }
 
+        var targetCountry = record.getAmbassadorCountry(citizen);
+
         record.removeAmbassador(citizen);
         record.save();
 
-        var entry = ReputationManager.instance().getReputationScoreEntryWithKey(country.getUuid(), citizen.getCountry().getUuid(), "ambassador");
-        ReputationManager.instance().removeReputationEntry(entry);
+        if (targetCountry != null) {
+            var entry = ReputationManager.instance().getReputationScoreEntryWithKey(targetCountry.getUuid(), country.getUuid(), "ambassador");
+            ReputationManager.instance().removeReputationEntry(entry);
+        }
 
-        United.messenger().send(sender, "success.ambassador.removed", citizen.getName(), citizen.getCountry().getName(), country.getName());
+        United.messenger().send(sender, "success.ambassador.removed", citizen.getName(), country.getName(),
+                targetCountry != null ? targetCountry.getName() : "?");
 
     }
 

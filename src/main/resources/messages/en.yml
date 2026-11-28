@@ -55,6 +55,7 @@ errors:
     citizen-is-not-ambassador: <error>{1} is not an ambassador.</error>
     target-npc: <error>{1} has no leader to receive an ambassador.</error>
     target-leader-offline: <error>The leader of {1} is currently offline and can't receive your ambassador.</error>
+    same-country: <error>You can't send an ambassador to your own country.</error>
 
 success:
   reputation:

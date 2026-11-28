@@ -13,7 +13,7 @@ import org.unitedlands.utils.United;
 
 @UnitedSubCommand(
     parent = CmdAdminActorProfilePartners.class, 
-    name = "add", 
+    name = "remove",
     usage = "/upa actorprofile partners remove <actor> <partner>", 
     catchAll = true
 )
