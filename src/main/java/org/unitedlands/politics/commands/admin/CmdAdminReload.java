@@ -10,10 +10,7 @@ import org.unitedlands.politics.classes.configs.IntegrationsConfig;
 import org.unitedlands.politics.classes.configs.RecordDefinitionConfig;
 import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.commands.CmdAdmin;
-import org.unitedlands.politics.managers.ActorProfileManager;
-import org.unitedlands.politics.managers.DiplomacyManager;
 import org.unitedlands.politics.managers.ReputationManager;
-import org.unitedlands.politics.managers.TreatyManager;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.registrars.messages.UnitedMessagesRegistrar;
 import org.unitedlands.utils.United;
@@ -44,10 +41,12 @@ public class CmdAdminReload implements UnitedCommandExecutor {
 
         ReputationManager.instance().flush();
         UnitedPolitics.instance().getDatabaseManager().awaitPendingWrites();
-        ReputationManager.instance().loadReputationRecords();
-        ActorProfileManager.instance().loadActorProfiles();
-        TreatyManager.instance().loadTreaties();
-        DiplomacyManager.instance().loadDiplomacyRecords();
+
+        if (!UnitedPolitics.instance().loadData()) {
+            United.logger().error("Reload incomplete: some data could not be loaded, the previous data is still in use.", "UnitedPolitics");
+            United.messenger().send(sender, "errors.general.reload-load-failed");
+            return;
+        }
 
         United.logger().info("Done.", "UnitedPolitics");
 

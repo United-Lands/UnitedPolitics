@@ -97,6 +97,14 @@ public class UnitedPolitics extends JavaPlugin {
 
     }
 
+    public boolean loadData() {
+        boolean success = ReputationManager.instance().loadReputationRecords();
+        success &= ActorProfileManager.instance().loadActorProfiles();
+        success &= TreatyManager.instance().loadTreaties();
+        success &= DiplomacyManager.instance().loadDiplomacyRecords();
+        return success;
+    }
+
     public DatabaseManager getDatabaseManager() {
         return databaseManager;
     }

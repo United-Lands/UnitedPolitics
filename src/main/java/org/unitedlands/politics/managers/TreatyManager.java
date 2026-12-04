@@ -37,19 +37,27 @@ public class TreatyManager {
 
     // Treaties
 
-    public void loadTreaties() {
+    public boolean loadTreaties() {
 
         var service = databaseManager.getTreatyService();
         try {
-            var entries = service.getAllAsync().get();
+            var entries = service.loadAllAsync().get();
+            if (entries == null) {
+                United.logger().error("Failed to load treaties, keeping the current data.", "UnitedPolitics");
+                return false;
+            }
             Map<UUID, Treaty> loadedTreaties = new HashMap<>();
             for (var entry : entries) {
                 loadedTreaties.put(entry.getUuid(), entry);
             }
             treaties = loadedTreaties;
             United.logger().info("Loaded " + entries.size() + " treaties to memory.", "UnitedPolitics");
+            return true;
         } catch (InterruptedException | ExecutionException e) {
+            if (e instanceof InterruptedException)
+                Thread.currentThread().interrupt();
             United.logger().error("Failed to load treaties: " + e.getMessage(), "UnitedPolitics");
+            return false;
         }
     }
 

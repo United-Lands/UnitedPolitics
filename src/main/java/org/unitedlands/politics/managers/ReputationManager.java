@@ -83,11 +83,15 @@ public class ReputationManager {
         return pendingCreates.remove(entryId) != null;
     }
 
-    public void loadReputationRecords() {
+    public boolean loadReputationRecords() {
 
         var service = databaseManager.getReputationScoreEntryService();
         try {
-            var entries = service.getAllAsync().get();
+            var entries = service.loadAllAsync().get();
+            if (entries == null) {
+                United.logger().error("Failed to load reputation entries, keeping the current data.", "UnitedPolitics");
+                return false;
+            }
             reputationScoreEntries = new HashMap<>();
             entriesByObserver = new HashMap<>();
             entriesBySubject = new HashMap<>();
@@ -97,8 +101,12 @@ public class ReputationManager {
                 putEntry(entry);
             }
             United.logger().info("Loaded " + entries.size() + " reputation entries to memory.", "UnitedPolitics");
+            return true;
         } catch (InterruptedException | ExecutionException e) {
+            if (e instanceof InterruptedException)
+                Thread.currentThread().interrupt();
             United.logger().error("Failed to load reputation entries: " + e.getMessage(), "UnitedPolitics");
+            return false;
         }
 
     }

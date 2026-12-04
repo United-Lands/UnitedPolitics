@@ -14,6 +14,7 @@ errors:
     citizen-not-found: "<error>Citizen {1} not found.</error>"
     player-only: "<error>This command can only be used by players.</error>"
     costs-too-high: "<error>You don't have enough diplomacy points (this action costs {1}, but your available points are {2})."
+    reload-load-failed: "<error>Reload incomplete: some data could not be loaded from the database. The previous data is still in use, check the console.</error>"
   reputation:
     no-record: "<error>Reputation record not found, use create first.</error>"
     existing-record: "<error>A record with that key already exists, use set, add or remove instead.</error>"

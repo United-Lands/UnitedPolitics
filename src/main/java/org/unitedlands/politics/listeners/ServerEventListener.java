@@ -1,22 +1,22 @@
 package org.unitedlands.politics.listeners;
 
+import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.unitedlands.annotations.UnitedListener;
 import org.bukkit.event.server.ServerLoadEvent;
-import org.unitedlands.politics.managers.ActorProfileManager;
-import org.unitedlands.politics.managers.DiplomacyManager;
-import org.unitedlands.politics.managers.ReputationManager;
-import org.unitedlands.politics.managers.TreatyManager;
+import org.unitedlands.politics.UnitedPolitics;
+import org.unitedlands.utils.United;
 
 @UnitedListener
 public class ServerEventListener implements Listener {
 
     @EventHandler
     public void onServerLoad(ServerLoadEvent event) {
-        ReputationManager.instance().loadReputationRecords();
-        ActorProfileManager.instance().loadActorProfiles();
-        TreatyManager.instance().loadTreaties();
-        DiplomacyManager.instance().loadDiplomacyRecords();
+        var plugin = UnitedPolitics.instance();
+        if (!plugin.loadData()) {
+            United.logger().error("Could not load data from the database, disabling UnitedPolitics.", "UnitedPolitics");
+            Bukkit.getPluginManager().disablePlugin(plugin);
+        }
     }
 }

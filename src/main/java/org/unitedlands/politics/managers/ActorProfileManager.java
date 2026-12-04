@@ -25,19 +25,27 @@ public class ActorProfileManager {
         this.databaseManager = databaseManager;
     }
 
-    public void loadActorProfiles() {
+    public boolean loadActorProfiles() {
 
         var service = databaseManager.getActorProfileService();
         try {
-            var entries = service.getAllAsync().get();
+            var entries = service.loadAllAsync().get();
+            if (entries == null) {
+                United.logger().error("Failed to load actor profiles, keeping the current data.", "UnitedPolitics");
+                return false;
+            }
             Map<UUID, ActorProfile> loadedProfiles = new HashMap<>();
             for (var entry : entries) {
                 loadedProfiles.put(entry.getUuid(), entry);
             }
             actorProfiles = loadedProfiles;
             United.logger().info("Loaded " + entries.size() + " actor profiles to memory.", "UnitedPolitics");
+            return true;
         } catch (InterruptedException | ExecutionException e) {
+            if (e instanceof InterruptedException)
+                Thread.currentThread().interrupt();
             United.logger().error("Failed to load actor profiles: " + e.getMessage(), "UnitedPolitics");
+            return false;
         }
 
     }

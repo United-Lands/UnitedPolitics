@@ -27,19 +27,27 @@ public class DiplomacyManager {
         this.databaseManager = databaseManager;
     }
 
-    public void loadDiplomacyRecords() {
+    public boolean loadDiplomacyRecords() {
 
         var service = databaseManager.getDiplomacyRecordService();
         try {
-            var entries = service.getAllAsync().get();
+            var entries = service.loadAllAsync().get();
+            if (entries == null) {
+                United.logger().error("Failed to load diplomacy records, keeping the current data.", "UnitedPolitics");
+                return false;
+            }
             Map<UUID, DiplomacyRecord> loadedRecords = new HashMap<>();
             for (var entry : entries) {
                 loadedRecords.put(entry.getUuid(), entry);
             }
             diplomacyRecords = loadedRecords;
             United.logger().info("Loaded " + entries.size() + " diplomacy records to memory.", "UnitedPolitics");
+            return true;
         } catch (InterruptedException | ExecutionException e) {
+            if (e instanceof InterruptedException)
+                Thread.currentThread().interrupt();
             United.logger().error("Failed to load diplomacy records: " + e.getMessage(), "UnitedPolitics");
+            return false;
         }
 
     }

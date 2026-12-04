@@ -41,8 +41,8 @@ rep-passthrough-down:
 # Passed-through changes smaller than this will not create new reputation entries.
 # Existing entries are still updated with any change.
 rep-passthrough-min-change: 0.01
-# The time period after the last change in a reputation sore in which the score will not be
-# subject to daily decay (in seconds). Should be be more than a day to be effective.
+# The time period after the last change in a reputation score in which the score will not be
+# subject to daily decay (in seconds). Should be more than a day to be effective.
 rep-decay-grace-period: 259200
 # The lowest and highest total reputation one party can have of another, after all entries are added up.
 total-reputation:
