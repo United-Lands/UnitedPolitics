@@ -69,16 +69,9 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             return;
         }
 
-        var costs = UnitedPoliticsConfig.get().costModifiers().ambassador() * targetCountry.getUlcinc();
-        var availableDiplomacyPoints = DiplomacyManager.instance().getRemainingDiplomacyPoints(context.country());
-        if (costs > availableDiplomacyPoints) {
-            United.messenger().send(sender, 
-                "errors.general.costs-too-high", 
-                String.format("%.2f", costs),
-                String.format("%.2f", availableDiplomacyPoints)
-            );
+        var costs = calculateCosts(targetCountry);
+        if (!checkCosts(sender, context.country(), costs))
             return;
-        }
 
         if (!checkAssign(sender, context.country(), targetCountry, citizen))
             return;
@@ -89,6 +82,7 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
         Confirmation confirmation = new Confirmation("ambassador-sender");
         confirmation.setValidator(() -> revalidate(context, PERMISSION, context.player())
                 && checkAssign(context.player(), context.country(), targetCountry, citizen)
+                && checkCosts(context.player(), context.country(), calculateCosts(targetCountry))
                 && findTargetLeader(context.player(), targetCountry) != null);
         confirmation.setRunnable(() -> {
 
@@ -106,6 +100,10 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
                 if (!revalidate(context, PERMISSION, targetLeaderPlayer))
                     return false;
                 if (!checkAssign(context.player(), context.country(), targetCountry, citizen)) {
+                    United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
+                    return false;
+                }
+                if (!checkCosts(context.player(), context.country(), calculateCosts(targetCountry))) {
                     United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
                     return false;
                 }
@@ -139,6 +137,10 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
         .setReceiver(context.player())
         .send();
 
+    }
+
+    private double calculateCosts(Country targetCountry) {
+        return UnitedPoliticsConfig.get().costModifiers().ambassador() * targetCountry.getUlcinc();
     }
 
     private boolean checkAssign(CommandSender recipient, Country country, Country targetCountry, Citizen citizen) {

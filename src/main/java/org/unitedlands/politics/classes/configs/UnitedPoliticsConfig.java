@@ -20,11 +20,17 @@ public interface UnitedPoliticsConfig extends UnitedConfigHandler {
     @UnitedSection(key = "mysql")
     MysqlSettings mysql();
 
+    @UnitedSetting(key = "write-flush-interval", def = "30")
+    long writeFlushInterval();
+
     @UnitedSection(key = "rep-passthrough-up")
     PassthroughSettings repPassthroughUp();
 
     @UnitedSection(key = "rep-passthrough-down")
     PassthroughSettings repPassthroughDown();
+
+    @UnitedSetting(key = "rep-passthrough-min-change", def = "0.01")
+    double repPassthroughMinChange();
 
     @UnitedSetting(key = "rep-decay-grace-period", def = "259200")
     long repDecayGracePeriod();

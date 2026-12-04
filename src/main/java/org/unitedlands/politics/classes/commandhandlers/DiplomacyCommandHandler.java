@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.unitedlands.politics.managers.DiplomacyManager;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.unitedlands.UnitedLands;
 import org.unitedlands.unitedlands.classes.Country;
@@ -73,6 +74,17 @@ public class DiplomacyCommandHandler implements UnitedCommandExecutor {
             United.messenger().send(recipient, "confirmation.conditions-changed", UnitedLands.instance());
 
         return valid;
+    }
+
+    protected boolean checkCosts(CommandSender recipient, Country country, double costs) {
+        var availableDiplomacyPoints = DiplomacyManager.instance().getRemainingDiplomacyPoints(country);
+        if (costs <= availableDiplomacyPoints)
+            return true;
+        United.messenger().send(recipient,
+                "errors.general.costs-too-high",
+                String.format("%.2f", costs),
+                String.format("%.2f", availableDiplomacyPoints));
+        return false;
     }
 
     protected boolean belongsToCountry(Country country, GeopolObject object) {

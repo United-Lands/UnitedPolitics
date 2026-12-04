@@ -3,15 +3,17 @@ package org.unitedlands.politics.managers;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 import org.unitedlands.politics.UnitedPolitics;
 import org.unitedlands.politics.classes.configs.RecordDefinitionConfig;
 import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
@@ -35,14 +37,50 @@ public class ReputationManager {
     }
 
     private final DatabaseManager databaseManager;
+    private final UnitedWarUtils warUtils = new UnitedWarUtils();
 
     private Map<UUID, ReputationScoreEntry> reputationScoreEntries = new HashMap<>();
     private Map<UUID, Map<UUID, Map<UUID, ReputationScoreEntry>>> entriesByObserver = new HashMap<>();
     private Map<UUID, Map<UUID, Map<UUID, ReputationScoreEntry>>> entriesBySubject = new HashMap<>();
 
+    private final Map<UUID, ReputationScoreEntry> pendingCreates = new LinkedHashMap<>();
+    private final Map<UUID, ReputationScoreEntry> pendingUpdates = new LinkedHashMap<>();
+
     public ReputationManager(DatabaseManager databaseManager) {
         instance = this;
         this.databaseManager = databaseManager;
+    }
+
+    public void startFlushTask(Plugin plugin) {
+        long intervalTicks = Math.max(1, UnitedPoliticsConfig.get().writeFlushInterval()) * 20L;
+        Bukkit.getScheduler().runTaskTimer(plugin, this::flush, intervalTicks, intervalTicks);
+    }
+
+    public void flush() {
+        if (pendingCreates.isEmpty() && pendingUpdates.isEmpty())
+            return;
+        var service = databaseManager.getReputationScoreEntryService();
+        if (service == null)
+            return;
+        if (!pendingCreates.isEmpty())
+            service.createAllAsync(List.copyOf(pendingCreates.values()));
+        if (!pendingUpdates.isEmpty())
+            service.updateAllAsync(List.copyOf(pendingUpdates.values()));
+        pendingCreates.clear();
+        pendingUpdates.clear();
+    }
+
+    private void markDirty(ReputationScoreEntry entry, boolean isNew) {
+        var id = entry.getUuid();
+        if (isNew || pendingCreates.containsKey(id))
+            pendingCreates.put(id, entry);
+        else
+            pendingUpdates.put(id, entry);
+    }
+
+    private boolean discardPending(UUID entryId) {
+        pendingUpdates.remove(entryId);
+        return pendingCreates.remove(entryId) != null;
     }
 
     public void loadReputationRecords() {
@@ -53,6 +91,8 @@ public class ReputationManager {
             reputationScoreEntries = new HashMap<>();
             entriesByObserver = new HashMap<>();
             entriesBySubject = new HashMap<>();
+            pendingCreates.clear();
+            pendingUpdates.clear();
             for (var entry : entries) {
                 putEntry(entry);
             }
@@ -142,8 +182,7 @@ public class ReputationManager {
     public double getTotalReputationScore(UUID observerId, UUID subjectId) {
         var dynamicScore = getPairEntries(observerId, subjectId).stream()
                 .collect(Collectors.summingDouble(ReputationScoreEntry::getModifier));
-        var staticScore = calculateStaticReputationScoreEntries(observerId, subjectId).stream()
-                .collect(Collectors.summingDouble(ReputationScoreEntry::getModifier));
+        var staticScore = calculateStaticReputationScore(observerId, subjectId);
         return clampTotalReputation(staticScore + dynamicScore);
     }
 
@@ -166,8 +205,7 @@ public class ReputationManager {
 
             var dynamicScore = dynamicEntry.getValue().values().stream()
                     .collect(Collectors.summingDouble(r -> r.getModifier()));
-            var staticScore = calculateStaticReputationScoreEntries(observerId, dynamicEntry.getKey()).stream()
-                    .collect(Collectors.summingDouble(ReputationScoreEntry::getModifier));
+            var staticScore = calculateStaticReputationScore(observerId, dynamicEntry.getKey());
 
             var totalScore = clampTotalReputation(staticScore + dynamicScore);
             result.put(subjectObj, totalScore);
@@ -204,6 +242,28 @@ public class ReputationManager {
 
     public Collection<ReputationScoreEntry> calculateStaticReputationScoreEntries(UUID observerId, UUID subjectId) {
         List<ReputationScoreEntry> result = new ArrayList<>();
+        for (var key : collectStaticReputationKeys(observerId, subjectId)) {
+            var entry = createReputationScoreEntry(observerId, subjectId, key);
+            if (entry != null)
+                result.add(entry);
+        }
+        return result;
+    }
+
+    public double calculateStaticReputationScore(UUID observerId, UUID subjectId) {
+        var recordDefinitions = RecordDefinitionConfig.get().recordDefinitions();
+        double score = 0d;
+        for (var key : collectStaticReputationKeys(observerId, subjectId)) {
+            if (!recordDefinitions.has(key))
+                continue;
+            var definition = recordDefinitions.get(key);
+            score += Math.max(definition.lowCap(), Math.min(definition.highCap(), definition.defaultValue()));
+        }
+        return score;
+    }
+
+    private List<String> collectStaticReputationKeys(UUID observerId, UUID subjectId) {
+        List<String> keys = new ArrayList<>();
 
         // General geopol relations
 
@@ -218,12 +278,12 @@ public class ReputationManager {
                     // Same region score
                     if (observerTown.getRegion() != null && subjectTown.getRegion() != null
                             && observerTown.getRegion().equals(subjectTown.getRegion())) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "same-region"));
+                        keys.add("same-region");
                     }
                     // Same nation score
                     if (observerTown.getCountry() != null && subjectTown.getCountry() != null
                             && observerTown.getCountry().equals(subjectTown.getCountry())) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "same-nation"));
+                        keys.add("same-nation");
                     }
 
                 } else if (subjectObj instanceof Region subjectRegion) {
@@ -231,13 +291,13 @@ public class ReputationManager {
 
                     // Our region score
                     if (observerTown.getRegion() != null && observerTown.getRegion().equals(subjectRegion)) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "our-region"));
+                        keys.add("our-region");
                     }
 
                     // Same nation score
                     if (observerTown.getCountry() != null && subjectRegion.getCountry() != null
                             && observerTown.getCountry().equals(subjectRegion.getCountry())) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "same-nation"));
+                        keys.add("same-nation");
                     }
 
                 } else if (subjectObj instanceof Country subjectNation) {
@@ -245,7 +305,7 @@ public class ReputationManager {
 
                     // Our nation score
                     if (observerTown.getCountry() != null && observerTown.getCountry().equals(subjectNation)) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "our-nation"));
+                        keys.add("our-nation");
                     }
                 }
             } else if (observerObj instanceof Region observerRegion) {
@@ -254,7 +314,7 @@ public class ReputationManager {
 
                     // Our town score
                     if (subjectTown.getRegion() != null && subjectTown.getRegion().equals(observerRegion)) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "our-town"));
+                        keys.add("our-town");
                     }
 
                 } else if (subjectObj instanceof Region subjectRegion) {
@@ -263,7 +323,7 @@ public class ReputationManager {
                     // Same nation score
                     if (observerRegion.getCountry() != null
                             && observerRegion.getCountry().equals(subjectRegion.getCountry())) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "same-nation"));
+                        keys.add("same-nation");
                     }
 
                 } else if (subjectObj instanceof Country subjectNation) {
@@ -271,7 +331,7 @@ public class ReputationManager {
 
                     // Our nation score
                     if (observerRegion.getCountry() != null && observerRegion.getCountry().equals(subjectNation)) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "our-nation"));
+                        keys.add("our-nation");
                     }
                 }
             } else if (observerObj instanceof Country observerNation) {
@@ -280,7 +340,7 @@ public class ReputationManager {
 
                     // Our town score
                     if (subjectTown.getCountry() != null && subjectTown.getCountry().equals(observerNation)) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "our-town"));
+                        keys.add("our-town");
                     }
 
                 } else if (subjectObj instanceof Region subjectRegion) {
@@ -288,7 +348,7 @@ public class ReputationManager {
 
                     // Our region score
                     if (subjectRegion.getCountry() != null && subjectRegion.getCountry().equals(observerNation)) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "our-region"));
+                        keys.add("our-region");
                     }
 
                 } else if (subjectObj instanceof Country subjectNation) {
@@ -297,7 +357,7 @@ public class ReputationManager {
 
                     // See if the subject has put the observer on a trade embargo
                     if (DiplomacyManager.instance().embargoExists(subjectNation, observerNation)) {
-                        result.add(createReputationScoreEntry(observerId, subjectId, "embargo"));
+                        keys.add("embargo");
                     }
                 }
             }
@@ -314,9 +374,9 @@ public class ReputationManager {
             var observerRivals = observerProfile.getRivals();
 
             if (observerPartners != null && observerPartners.contains(subjectId)) {
-                result.add(createReputationScoreEntry(observerId, subjectId, "our-partner"));
+                keys.add("our-partner");
             } else if (observerRivals != null && observerRivals.contains(subjectId)) {
-                result.add(createReputationScoreEntry(observerId, subjectId, "our-rival"));
+                keys.add("our-rival");
             } else {
                 // Indirect relations
                 if (observerPartners != null) {
@@ -325,9 +385,9 @@ public class ReputationManager {
                         if (partnerProfile == null)
                             continue;
                         if (partnerProfile.getPartners().contains(subjectId)) {
-                            result.add(createReputationScoreEntry(observerId, subjectId, "our-partners-partner"));
+                            keys.add("our-partners-partner");
                         } else if (partnerProfile.getRivals().contains(subjectId)) {
-                            result.add(createReputationScoreEntry(observerId, subjectId, "our-partners-rival"));
+                            keys.add("our-partners-rival");
                         }
                     }
                 }
@@ -338,9 +398,9 @@ public class ReputationManager {
                         if (rivalprofile == null)
                             continue;
                         if (rivalprofile.getPartners() != null && rivalprofile.getPartners().contains(subjectId)) {
-                            result.add(createReputationScoreEntry(observerId, subjectId, "our-rivals-partner"));
+                            keys.add("our-rivals-partner");
                         } else if (rivalprofile.getRivals() != null && rivalprofile.getRivals().contains(subjectId)) {
-                            result.add(createReputationScoreEntry(observerId, subjectId, "our-rivals-rival"));
+                            keys.add("our-rivals-rival");
                         }
                     }
                 }
@@ -350,30 +410,33 @@ public class ReputationManager {
         // Wars
 
         if (UnitedPolitics.instance().isUnitedWarsEnabled()) {
-            UnitedWarUtils warUtils = new UnitedWarUtils();
             if (warUtils.isActorInWar(observerObj)) {
                 var opponents = warUtils.getOpponents(observerObj);
                 var allies = warUtils.getAllies(observerObj);
 
                 if (opponents.contains(subjectId)) {
-                    result.add(createReputationScoreEntry(observerId, subjectId, "uw-enemy-in-war"));
+                    keys.add("uw-enemy-in-war");
                 } else if (allies.contains(subjectId)) {
-                    result.add(createReputationScoreEntry(observerId, subjectId, "uw-ally-in-war"));
+                    keys.add("uw-ally-in-war");
                 }
             }
         }
 
-        return result;
+        return keys;
     }
 
     public void removeEverythingFor(UUID objectId) {
         var entriesToRemove = getReputationScoreEntriesForObject(objectId);
         if (entriesToRemove.isEmpty())
             return;
+        List<ReputationScoreEntry> entriesToDelete = new ArrayList<>();
         for (var entry : entriesToRemove) {
             removeEntry(entry.getUuid());
+            if (!discardPending(entry.getUuid()))
+                entriesToDelete.add(entry);
         }
-        databaseManager.getReputationScoreEntryService().deleteAllAsync(entriesToRemove);
+        if (!entriesToDelete.isEmpty())
+            databaseManager.getReputationScoreEntryService().deleteAllAsync(entriesToDelete);
     }
 
     public ReputationScoreEntry getOrCreateReputationScoreEntry(UUID observerId, UUID subjectId,
@@ -434,15 +497,9 @@ public class ReputationManager {
         if (entry == null || entry.getUuid() == null)
             return false;
 
-        var service = databaseManager.getReputationScoreEntryService();
-
-        if (reputationScoreEntries.containsKey(entry.getUuid())) {
-            putEntry(entry);
-            service.updateAsync(entry);
-        } else {
-            putEntry(entry);
-            service.createAsync(entry);
-        }
+        boolean isNew = !reputationScoreEntries.containsKey(entry.getUuid());
+        putEntry(entry);
+        markDirty(entry, isNew);
         return true;
     }
 
@@ -454,7 +511,8 @@ public class ReputationManager {
         if (removed == null)
             return false;
 
-        databaseManager.getReputationScoreEntryService().deleteAsync(removed);
+        if (!discardPending(removed.getUuid()))
+            databaseManager.getReputationScoreEntryService().deleteAsync(removed);
         return true;
     }
 
@@ -480,75 +538,80 @@ public class ReputationManager {
             }
         }
 
-        if (!doPassthrough)
-            return;
+        int passthroughCount = 0;
+        if (doPassthrough)
+            passthroughCount = applyPassthrough(observer, subject, modifier, configKey);
 
-        // Passthrough
+        United.logger().info("Reputation {" + configKey + "} " + observer.getName() + " → " + subject.getName()
+                + ": " + String.format("%+.4f", modifier) + " (" + passthroughCount + " passthrough entries)",
+                "UnitedPolitics");
+    }
+
+    private int applyPassthrough(GeopolObject observer, GeopolObject subject, double modifier, String configKey) {
 
         // Passthrough works up and down depending on the observer's and subject's
         // position in the geopolitical hierarchy.
 
-        var upSettings = UnitedPoliticsConfig.get().repPassthroughUp();
-        var downSettings = UnitedPoliticsConfig.get().repPassthroughDown();
+        var config = UnitedPoliticsConfig.get();
+        var upSettings = config.repPassthroughUp();
+        var downSettings = config.repPassthroughDown();
+        double minChange = config.repPassthroughMinChange();
 
         Map<GeopolObject, Double> observerPassthroughUp = upSettings.enabled()
                 ? getPassthroughMapUp(observer, upSettings.factor())
-                : new HashMap<>();
+                : Map.of();
         Map<GeopolObject, Double> observerPassthroughDown = downSettings.enabled()
                 ? getPassthroughMapDown(observer, downSettings.factor())
-                : new HashMap<>();
+                : Map.of();
         Map<GeopolObject, Double> subjectPassthroughUp = upSettings.enabled()
                 ? getPassthroughMapUp(subject, upSettings.factor())
-                : new HashMap<>();
-        Map<GeopolObject, Double> subjectPassthroughDown = downSettings.enabled()
-                ? getPassthroughMapDown(subject, downSettings.factor())
-                : new HashMap<>();
+                : Map.of();
+
+        int count = 0;
 
         // Pass reputation up
         for (var observerUpEntry : observerPassthroughUp.entrySet()) {
             // Change the main subject reputation
-            addOrUpdatePassthroughEntry(observerUpEntry.getKey(), subject, modifier, configKey,
-                    observerUpEntry.getValue());
-            // Also let the reputation change pass through up or down the subject's
+            if (addOrUpdatePassthroughEntry(observerUpEntry.getKey(), subject, modifier, configKey,
+                    observerUpEntry.getValue(), minChange))
+                count++;
+            // Also let the reputation change pass through up the subject's
             // geopolitical layers, with increasingly smaller impact.
             for (var subjectUpEntry : subjectPassthroughUp.entrySet()) {
-                addOrUpdatePassthroughEntry(observerUpEntry.getKey(), subjectUpEntry.getKey(), modifier, configKey,
-                        subjectUpEntry.getValue() * observerUpEntry.getValue());
-            }
-            for (var subjectDownEntry : subjectPassthroughDown.entrySet()) {
-                addOrUpdatePassthroughEntry(observerUpEntry.getKey(), subjectDownEntry.getKey(), modifier, configKey,
-                        subjectDownEntry.getValue() * observerUpEntry.getValue());
+                if (addOrUpdatePassthroughEntry(observerUpEntry.getKey(), subjectUpEntry.getKey(), modifier,
+                        configKey, subjectUpEntry.getValue() * observerUpEntry.getValue(), minChange))
+                    count++;
             }
         }
         // Pass reputation down
         for (var observerDownEntry : observerPassthroughDown.entrySet()) {
-            // Change the main subject reputation
-            addOrUpdatePassthroughEntry(observerDownEntry.getKey(), subject, modifier, configKey,
-                    observerDownEntry.getValue());
-            for (var subjectUpEntry : subjectPassthroughUp.entrySet()) {
-                addOrUpdatePassthroughEntry(observerDownEntry.getKey(), subjectUpEntry.getKey(), modifier, configKey,
-                        subjectUpEntry.getValue() * observerDownEntry.getValue());
-            }
-            // Also let the reputation change pass through up or down the subject's
-            // geopolitical layers, with increasingly smaller impact.
-            for (var subjectDownEntry : subjectPassthroughDown.entrySet()) {
-                addOrUpdatePassthroughEntry(observerDownEntry.getKey(), subjectDownEntry.getKey(), modifier, configKey,
-                        subjectDownEntry.getValue() * observerDownEntry.getValue());
-            }
+            if (addOrUpdatePassthroughEntry(observerDownEntry.getKey(), subject, modifier, configKey,
+                    observerDownEntry.getValue(), minChange))
+                count++;
         }
 
+        return count;
     }
 
-    private void addOrUpdatePassthroughEntry(GeopolObject observer, GeopolObject subject, double modifier,
-            String configKey, double factor) {
-        var repEntry = getOrCreateReputationScoreEntry(observer.getUuid(), subject.getUuid(), configKey);
-        if (repEntry == null)
-            return;
-        repEntry.setModifier(repEntry.getModifier() + (modifier * factor));
-        repEntry.setTimestamp(System.currentTimeMillis());
-        if (addOrUpdateReputationScoreEntry(repEntry)) {
-            logChange(observer, subject, configKey, repEntry.getModifier());
+    private boolean addOrUpdatePassthroughEntry(GeopolObject observer, GeopolObject subject, double modifier,
+            String configKey, double factor, double minChange) {
+        if (observer.getUuid().equals(subject.getUuid()))
+            return false;
+        double change = modifier * factor;
+        var repEntry = getReputationScoreEntryWithKey(observer.getUuid(), subject.getUuid(), configKey);
+        if (repEntry == null) {
+            if (Math.abs(change) < minChange)
+                return false;
+            repEntry = createReputationScoreEntry(observer.getUuid(), subject.getUuid(), configKey);
+            if (repEntry == null)
+                return false;
         }
+        repEntry.setModifier(repEntry.getModifier() + change);
+        repEntry.setTimestamp(System.currentTimeMillis());
+        if (!addOrUpdateReputationScoreEntry(repEntry))
+            return false;
+        logChange(observer, subject, configKey, repEntry.getModifier());
+        return true;
     }
 
     private Map<GeopolObject, Double> getPassthroughMapUp(GeopolObject obj, Double factor) {
@@ -606,8 +669,12 @@ public class ReputationManager {
                 ColorFormatter.getAmountColored(total));
     }
 
+    private static boolean isDetailLogging() {
+        return UnitedPoliticsConfig.get().developerMode();
+    }
+
     private void logChange(GeopolObject observer, GeopolObject subject, String key, double amount) {
-        if (observer == null || subject == null)
+        if (observer == null || subject == null || !isDetailLogging())
             return;
         United.logger().info(
                 "Added/updated reputation entry {" + key + "} of " + observer.getName() + " with " + subject.getName()
@@ -624,25 +691,19 @@ public class ReputationManager {
         var service = databaseManager.getReputationScoreEntryService();
 
         List<ReputationScoreEntry> entriesToRemove = new ArrayList<>();
-        List<ReputationScoreEntry> entriesToUpdate = new ArrayList<>();
+        int updatedCount = 0;
 
         var decayThreshold = UnitedPoliticsConfig.get().repDecayGracePeriod() * 1000;
+        boolean detailLogging = isDetailLogging();
+        long now = System.currentTimeMillis();
 
-        var sortedEntries = reputationScoreEntries.values().stream()
-                .sorted(Comparator.comparing(ReputationScoreEntry::getUuid)).collect(Collectors.toList());
-        for (ReputationScoreEntry entry : sortedEntries) {
-
-            GeopolObject subject = UnitedLandsDataManager.instance().getGeopolObject(entry.getObserver());
-            GeopolObject target = UnitedLandsDataManager.instance().getGeopolObject(entry.getSubject());
-
-            String subjectStr = subject != null ? subject.getName() : entry.getObserver().toString();
-            String targetStr = target != null ? target.getName() : entry.getSubject().toString();
+        for (ReputationScoreEntry entry : reputationScoreEntries.values()) {
 
             var timeStamp = entry.getTimestamp();
             if (timeStamp == null)
                 timeStamp = 0L;
 
-            var millisecondsSinceTimestamp = (System.currentTimeMillis() - timeStamp);
+            var millisecondsSinceTimestamp = (now - timeStamp);
 
             if (millisecondsSinceTimestamp < decayThreshold && !entry.ignoreDecayGracePeriod()) {
                 continue;
@@ -650,6 +711,9 @@ public class ReputationManager {
 
             var decay = entry.getDecayRate();
             var currentModifier = entry.getModifier();
+            if (decay == 0 && currentModifier != 0)
+                continue;
+
             var newModifier = currentModifier + decay;
 
             if (currentModifier < 0 && decay > 0) {
@@ -660,26 +724,39 @@ public class ReputationManager {
 
             if (newModifier == 0) {
                 entriesToRemove.add(entry);
-                United.logger().info("Reputation entry {" + entry.getKey() + "} of " + targetStr + " with "
-                        + subjectStr + " reached 0, removed", "UnitedPolitics");
+                if (detailLogging)
+                    United.logger().info("Reputation entry {" + entry.getKey() + "} of " + describeActor(entry.getSubject())
+                            + " with " + describeActor(entry.getObserver()) + " reached 0, removed", "UnitedPolitics");
             } else {
                 entry.setModifier(newModifier);
                 if (entry.getModifier() == currentModifier)
                     continue;
-                entriesToUpdate.add(entry);
-                United.logger().info("Reputation entry {" + entry.getKey() + "} of " + targetStr + " with "
-                        + subjectStr + ": " + currentModifier + " → " + entry.getModifier(), "UnitedPolitics");
+                markDirty(entry, false);
+                updatedCount++;
+                if (detailLogging)
+                    United.logger().info("Reputation entry {" + entry.getKey() + "} of " + describeActor(entry.getSubject())
+                            + " with " + describeActor(entry.getObserver()) + ": " + currentModifier + " → "
+                            + entry.getModifier(), "UnitedPolitics");
             }
         }
 
+        List<ReputationScoreEntry> entriesToDelete = new ArrayList<>();
         for (var entry : entriesToRemove) {
             removeEntry(entry.getUuid());
+            if (!discardPending(entry.getUuid()))
+                entriesToDelete.add(entry);
         }
 
-        if (!entriesToUpdate.isEmpty())
-            service.updateAllAsync(entriesToUpdate);
-        if (!entriesToRemove.isEmpty())
-            service.deleteAllAsync(entriesToRemove);
+        if (!entriesToDelete.isEmpty())
+            service.deleteAllAsync(entriesToDelete);
+
+        United.logger().info("Daily reputation decay: " + updatedCount + " updated, " + entriesToRemove.size()
+                + " removed.", "UnitedPolitics");
+    }
+
+    private static String describeActor(UUID actorId) {
+        var actor = UnitedLandsDataManager.instance().getGeopolObject(actorId);
+        return actor != null ? actor.getName() : String.valueOf(actorId);
     }
 
 }

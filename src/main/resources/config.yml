@@ -17,6 +17,10 @@ mysql:
   # CAUTION! Drops and recreates all database tables on every startup. All data is lost. DO NOT USE IN PRODUCTION.
   reset-database-on-start: false
 
+# How often changed reputation entries are written to the database (in seconds). Changes are kept
+# in memory in between and written as one batch. Also written on shutdown and on reload.
+write-flush-interval: 30
+
 ###################################################
 # +---------------------------------------------+ #
 # |   Settings for reputation actions & events  | #
@@ -34,6 +38,9 @@ rep-passthrough-up:
 rep-passthrough-down:
   enabled: true
   factor: 0.5
+# Passed-through changes smaller than this will not create new reputation entries.
+# Existing entries are still updated with any change.
+rep-passthrough-min-change: 0.01
 # The time period after the last change in a reputation sore in which the score will not be
 # subject to daily decay (in seconds). Should be be more than a day to be effective.
 rep-decay-grace-period: 259200

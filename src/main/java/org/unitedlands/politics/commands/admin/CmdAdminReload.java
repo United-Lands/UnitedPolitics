@@ -42,6 +42,7 @@ public class CmdAdminReload implements UnitedCommandExecutor {
         
         United.logger().info("Loading database entries...", "UnitedPolitics");
 
+        ReputationManager.instance().flush();
         UnitedPolitics.instance().getDatabaseManager().awaitPendingWrites();
         ReputationManager.instance().loadReputationRecords();
         ActorProfileManager.instance().loadActorProfiles();

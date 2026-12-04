@@ -182,6 +182,7 @@ public class TreatyManager {
         double modifier = repPerUnit * amount;
 
         ReputationManager.instance().handleReputationChange(receiver, payer, modifier, "paid-tribute", player, false);
+        ReputationManager.instance().flush();
 
         return true;
     }
@@ -215,6 +216,7 @@ public class TreatyManager {
         double modifier = repPerUnit * amount;
 
         ReputationManager.instance().handleReputationChange(payer, target, modifier, "paid-propaganda", player, false);
+        ReputationManager.instance().flush();
 
         return true;
     }

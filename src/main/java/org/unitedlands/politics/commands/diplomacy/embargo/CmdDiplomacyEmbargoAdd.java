@@ -8,6 +8,7 @@ import org.unitedlands.politics.classes.commandhandlers.DiplomacyCommandHandler;
 import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.managers.DiplomacyManager;
 import org.unitedlands.unitedlands.classes.Confirmation;
+import org.unitedlands.unitedlands.classes.Country;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.utils.United;
 
@@ -57,16 +58,9 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
             return;
         }
 
-        var costs = UnitedPoliticsConfig.get().costModifiers().embargo() * targetCountry.getUlcinc();
-        var availableDiplomacyPoints = DiplomacyManager.instance().getRemainingDiplomacyPoints(context.country());
-        if (costs > availableDiplomacyPoints) {
-            United.messenger().send(sender, 
-                "errors.general.costs-too-high", 
-                String.format("%.2f", costs),
-                String.format("%.2f", availableDiplomacyPoints)
-            );
+        var costs = calculateCosts(targetCountry);
+        if (!checkCosts(sender, context.country(), costs))
             return;
-        }
 
         var confirmation = new Confirmation("embargo");
         confirmation.setValidator(() -> {
@@ -76,7 +70,7 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
                 United.messenger().send(context.player(), "errors.embargo.exists");
                 return false;
             }
-            return true;
+            return checkCosts(context.player(), context.country(), calculateCosts(targetCountry));
         });
         confirmation.setRunnable(() -> {
             var record = DiplomacyManager.instance().getOrCreateDiplomacyRecord(context.country());
@@ -90,6 +84,10 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
         .setReceiver(context.player())
         .send();
 
+    }
+
+    private double calculateCosts(Country targetCountry) {
+        return UnitedPoliticsConfig.get().costModifiers().embargo() * targetCountry.getUlcinc();
     }
 
 }

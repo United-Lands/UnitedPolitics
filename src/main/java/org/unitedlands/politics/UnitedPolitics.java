@@ -44,6 +44,8 @@ public class UnitedPolitics extends JavaPlugin {
             return;
         }
 
+        ReputationManager.instance().startFlushTask(this);
+
         loadIntegrations();
 
         // registerCommands();
@@ -53,6 +55,8 @@ public class UnitedPolitics extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (ReputationManager.instance() != null)
+            ReputationManager.instance().flush();
         if (databaseManager != null)
             databaseManager.close();
     }
