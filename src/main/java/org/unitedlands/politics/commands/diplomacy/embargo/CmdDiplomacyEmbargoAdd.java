@@ -5,10 +5,8 @@ import java.util.List;
 import org.bukkit.command.CommandSender;
 import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.classes.commandhandlers.DiplomacyCommandHandler;
-import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.managers.DiplomacyManager;
 import org.unitedlands.unitedlands.classes.Confirmation;
-import org.unitedlands.unitedlands.classes.Country;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.utils.United;
 
@@ -58,7 +56,7 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
             return;
         }
 
-        var costs = calculateCosts(targetCountry);
+        var costs = DiplomacyManager.instance().embargoCost(targetCountry);
         if (!checkCosts(sender, context.country(), costs))
             return;
 
@@ -70,7 +68,7 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
                 United.messenger().send(context.player(), "errors.embargo.exists");
                 return false;
             }
-            return checkCosts(context.player(), context.country(), calculateCosts(targetCountry));
+            return checkCosts(context.player(), context.country(), DiplomacyManager.instance().embargoCost(targetCountry));
         });
         confirmation.setRunnable(() -> {
             var record = DiplomacyManager.instance().getOrCreateDiplomacyRecord(context.country());
@@ -86,8 +84,5 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
 
     }
 
-    private double calculateCosts(Country targetCountry) {
-        return UnitedPoliticsConfig.get().costModifiers().embargo() * targetCountry.getUlcinc();
-    }
 
 }

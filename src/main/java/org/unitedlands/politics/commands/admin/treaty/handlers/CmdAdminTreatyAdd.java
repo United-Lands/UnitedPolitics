@@ -47,7 +47,7 @@ public class CmdAdminTreatyAdd implements UnitedCommandExecutor {
             return;
         }
 
-        if (treaty.getMembers().contains(country)) {
+        if (treaty.hasMember(country)) {
             United.messenger().send(sender, "errors.treaty.already-member", args[1]);
             return;
         }

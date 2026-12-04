@@ -69,7 +69,7 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             return;
         }
 
-        var costs = calculateCosts(targetCountry);
+        var costs = DiplomacyManager.instance().ambassadorCost(targetCountry);
         if (!checkCosts(sender, context.country(), costs))
             return;
 
@@ -82,7 +82,7 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
         Confirmation confirmation = new Confirmation("ambassador-sender");
         confirmation.setValidator(() -> revalidate(context, PERMISSION, context.player())
                 && checkAssign(context.player(), context.country(), targetCountry, citizen)
-                && checkCosts(context.player(), context.country(), calculateCosts(targetCountry))
+                && checkCosts(context.player(), context.country(), DiplomacyManager.instance().ambassadorCost(targetCountry))
                 && findTargetLeader(context.player(), targetCountry) != null);
         confirmation.setRunnable(() -> {
 
@@ -103,7 +103,7 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
                     United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
                     return false;
                 }
-                if (!checkCosts(context.player(), context.country(), calculateCosts(targetCountry))) {
+                if (!checkCosts(context.player(), context.country(), DiplomacyManager.instance().ambassadorCost(targetCountry))) {
                     United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
                     return false;
                 }
@@ -139,9 +139,6 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
 
     }
 
-    private double calculateCosts(Country targetCountry) {
-        return UnitedPoliticsConfig.get().costModifiers().ambassador() * targetCountry.getUlcinc();
-    }
 
     private boolean checkAssign(CommandSender recipient, Country country, Country targetCountry, Citizen citizen) {
 

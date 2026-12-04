@@ -1,9 +1,8 @@
 package org.unitedlands.politics.models;
 
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -14,7 +13,6 @@ import org.unitedlands.classes.database.Identifiable;
 import org.unitedlands.unitedlands.classes.Citizen;
 import org.unitedlands.unitedlands.classes.Country;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
-import org.unitedlands.unitedlands.utils.SerializationUtils;
 
 public class DiplomacyRecord implements Identifiable {
 
@@ -28,8 +26,8 @@ public class DiplomacyRecord implements Identifiable {
     @DatabaseField(dataType = DataType.LONG_STRING, columnName = "ambassadors_serialized")
     private String ambassadorsSerialized;
 
-    private transient Set<Country> embargoes;
-    private transient Map<Citizen, Country> ambassadors;
+    private transient Set<UUID> embargoIds;
+    private transient Map<UUID, UUID> ambassadorIds;
 
     public DiplomacyRecord() {
     }
@@ -55,36 +53,48 @@ public class DiplomacyRecord implements Identifiable {
 
     public void setEmbargoesSerialized(String embargoesSerialized) {
         this.embargoesSerialized = embargoesSerialized;
+        this.embargoIds = null;
+    }
+
+    private Set<UUID> embargoIdSet() {
+        if (embargoIds == null)
+            embargoIds = UuidSerialization.parseSet(embargoesSerialized);
+        return embargoIds;
+    }
+
+    private void writeEmbargoes() {
+        embargoesSerialized = embargoIds.isEmpty() ? null : UuidSerialization.joinSet(embargoIds);
     }
 
     public Set<Country> getEmbargoes() {
-        if (embargoes == null) {
-            embargoes = new HashSet<>(SerializationUtils.deserializeUuidListToSet(embargoesSerialized,
-                UnitedLandsDataManager.instance()::getCountry));
-            embargoes.removeIf(Objects::isNull);
+        var dataManager = UnitedLandsDataManager.instance();
+        Set<Country> result = new HashSet<>();
+        for (var id : embargoIdSet()) {
+            var country = dataManager.getCountry(id);
+            if (country != null)
+                result.add(country);
         }
-        return embargoes;
-    }
-
-    public void setEmbargoes(Set<Country> embargoes) {
-        this.embargoes = embargoes;
-        this.embargoesSerialized = SerializationUtils.serializeIdentifiableList(embargoes);
+        return result;
     }
 
     public boolean isOnEmbargo(Country country) {
-        return getEmbargoes().contains(country);
+        return country != null && embargoIdSet().contains(country.getUuid());
     }
 
     public void addEmbargo(Country country) {
-        var e = new HashSet<>(getEmbargoes());
-        e.add(country);
-        setEmbargoes(e);
+        if (embargoIdSet().add(country.getUuid()))
+            writeEmbargoes();
     }
 
     public void removeEmbargo(Country country) {
-        var e = new HashSet<>(getEmbargoes());
-        e.remove(country);
-        setEmbargoes(e);
+        removeEmbargo(country.getUuid());
+    }
+
+    public boolean removeEmbargo(UUID countryId) {
+        if (!embargoIdSet().remove(countryId))
+            return false;
+        writeEmbargoes();
+        return true;
     }
 
     public String getAmbassadorsSerialized() {
@@ -93,50 +103,61 @@ public class DiplomacyRecord implements Identifiable {
 
     public void setAmbassadorsSerialized(String ambassadorsSerialized) {
         this.ambassadorsSerialized = ambassadorsSerialized;
-    }
-    
-    public Map<Citizen, Country> getAmbassadors() {
-        if (ambassadors == null) {
-            ambassadors = new HashMap<>(SerializationUtils.deserializeUuidMap(ambassadorsSerialized,
-                UnitedLandsDataManager.instance()::getCitizen,
-                UnitedLandsDataManager.instance()::getCountry));
-            ambassadors.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null);
-        }
-        return ambassadors;
+        this.ambassadorIds = null;
     }
 
-    public void setAmbassadors(Map<Citizen, Country> ambassadors) {
-        this.ambassadors = ambassadors;
-        this.ambassadorsSerialized = SerializationUtils.serializeIdentifiableMap(ambassadors);
+    private Map<UUID, UUID> ambassadorIdMap() {
+        if (ambassadorIds == null)
+            ambassadorIds = UuidSerialization.parseMap(ambassadorsSerialized);
+        return ambassadorIds;
+    }
+
+    private void writeAmbassadors() {
+        ambassadorsSerialized = ambassadorIds.isEmpty() ? null : UuidSerialization.joinMap(ambassadorIds);
+    }
+
+    public Map<Citizen, Country> getAmbassadors() {
+        var dataManager = UnitedLandsDataManager.instance();
+        Map<Citizen, Country> result = new LinkedHashMap<>();
+        for (var entry : ambassadorIdMap().entrySet()) {
+            var citizen = dataManager.getCitizen(entry.getKey());
+            var country = dataManager.getCountry(entry.getValue());
+            if (citizen != null && country != null)
+                result.put(citizen, country);
+        }
+        return result;
     }
 
     public boolean isAmbassador(Citizen citizen) {
-        return getAmbassadors().containsKey(citizen);
+        return citizen != null && ambassadorIdMap().containsKey(citizen.getUuid());
     }
 
     public boolean hasAmbassadorIn(Country targetCountry) {
-        return getAmbassadors().values().stream().anyMatch(c -> c.equals(targetCountry));
+        return targetCountry != null && ambassadorIdMap().containsValue(targetCountry.getUuid());
     }
 
     public Country getAmbassadorCountry(Citizen citizen) {
-        return getAmbassadors().get(citizen);
+        if (citizen == null)
+            return null;
+        var countryId = ambassadorIdMap().get(citizen.getUuid());
+        return countryId != null ? UnitedLandsDataManager.instance().getCountry(countryId) : null;
     }
 
     public void addAmbassador(Citizen citizen, Country country) {
-        var a = new HashMap<>(getAmbassadors());
-        a.put(citizen, country);
-        setAmbassadors(a);
+        ambassadorIdMap().put(citizen.getUuid(), country.getUuid());
+        writeAmbassadors();
     }
 
     public void removeAmbassador(Citizen citizen) {
-        var a = new HashMap<>(getAmbassadors());
-        a.remove(citizen);
-        setAmbassadors(a);
+        if (ambassadorIdMap().remove(citizen.getUuid()) != null)
+            writeAmbassadors();
     }
 
-    public void clearCachedObjects() {
-        this.embargoes = null;
-        this.ambassadors = null;
+    public boolean removeAmbassadorsIn(UUID countryId) {
+        if (!ambassadorIdMap().values().removeIf(countryId::equals))
+            return false;
+        writeAmbassadors();
+        return true;
     }
 
     public void save() {

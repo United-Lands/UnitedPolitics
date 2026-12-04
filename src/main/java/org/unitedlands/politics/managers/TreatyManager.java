@@ -83,22 +83,16 @@ public class TreatyManager {
         return treaties.values();
     }
 
-    public void clearCachedObjects() {
-        for (var treaty : treaties.values()) {
-            treaty.clearCachedObjects();
-        }
-    }
-
     public List<String> getTreatyNames() {
         return treaties.values().stream().map(t -> t.getName()).toList();
     }
 
     public List<Treaty> getTreaties(Country country) {
-        return treaties.values().stream().filter(t -> t.getMembers().contains(country)).toList();
+        return treaties.values().stream().filter(t -> t.hasMember(country)).toList();
     }
 
     public List<Treaty> getTreaties(Country country, TreatyType type) {
-        return treaties.values().stream().filter(t -> t.getType() == type && t.getMembers().contains(country)).toList();
+        return treaties.values().stream().filter(t -> t.getType() == type && t.hasMember(country)).toList();
     }
 
     public void removeTreaty(Treaty treaty) {
@@ -112,8 +106,8 @@ public class TreatyManager {
         List<Treaty> treatiesToRemove = new ArrayList<>();
         for (var treaty : treaties) {
             if (treaty.hasMember(country)) {
-                treaty.removeMember(country);
-                if (treaty.getMembers().size() <= 1) {
+                treaty.removeMember(country.getUuid());
+                if (treaty.getMemberCount() <= 1) {
                     treatiesToRemove.add(treaty);
                 } else {
                     updateTreaty(treaty);

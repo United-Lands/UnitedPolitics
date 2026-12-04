@@ -1,14 +1,12 @@
 package org.unitedlands.politics.models;
 
+import java.util.Collections;
 import java.util.HashSet;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.unitedlands.unitedlands.classes.Country;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
-import org.unitedlands.unitedlands.utils.SerializationUtils;
 
 import org.unitedlands.libs.ormlite.field.DataType;
 import org.unitedlands.libs.ormlite.field.DatabaseField;
@@ -35,8 +33,7 @@ public class Treaty implements Identifiable {
     @DatabaseField(canBeNull = false, dataType = DataType.LONG_STRING)
     private String members_serialized;
 
-    private transient Country founder;
-    private transient Set<Country> members;
+    private transient Set<UUID> memberIds;
 
     @Override
     public UUID getUuid() {
@@ -65,25 +62,17 @@ public class Treaty implements Identifiable {
     }
 
     public boolean isFounder(Country country) {
-        if (country == null)
-            return false;
-        return country.equals(getFounder());
+        return country != null && country.getUuid().equals(founderId);
     }
 
     public Country getFounder() {
-        if (founder == null && founderId != null)
-            founder = UnitedLandsDataManager.instance().getCountry(founderId);
-        return founder;
+        if (founderId == null)
+            return null;
+        return UnitedLandsDataManager.instance().getCountry(founderId);
     }
 
     public void setFounder(Country founder) {
-        if (founder != null) {
-            this.founder = founder;
-            this.founderId = founder.getUuid();
-        } else {
-            this.founder = null;
-            this.founderId = null;
-        }
+        this.founderId = founder != null ? founder.getUuid() : null;
     }
 
     public TreatyType getType() {
@@ -112,42 +101,50 @@ public class Treaty implements Identifiable {
 
     public void setMembers_serialized(String members_serialized) {
         this.members_serialized = members_serialized;
+        this.memberIds = null;
+    }
+
+    private Set<UUID> memberIdSet() {
+        if (memberIds == null)
+            memberIds = UuidSerialization.parseSet(members_serialized);
+        return memberIds;
+    }
+
+    public Set<UUID> getMemberIds() {
+        return Collections.unmodifiableSet(memberIdSet());
+    }
+
+    public int getMemberCount() {
+        return memberIdSet().size();
     }
 
     public Set<Country> getMembers() {
-        if (members == null) {
-            members = new HashSet<>(SerializationUtils.deserializeUuidListToSet(members_serialized,
-                    UnitedLandsDataManager.instance()::getCountry));
-            members.removeIf(Objects::isNull);
+        var dataManager = UnitedLandsDataManager.instance();
+        Set<Country> result = new HashSet<>();
+        for (var id : memberIdSet()) {
+            var country = dataManager.getCountry(id);
+            if (country != null)
+                result.add(country);
         }
-        return members;
+        return result;
     }
 
     public boolean hasMember(Country country) {
-        return getMembers().contains(country);
-    }
-
-    public void setMembers(Set<Country> members) {
-        this.members = members;
-        this.members_serialized = members.stream()
-                .map(c -> c.getUuid().toString())
-                .collect(Collectors.joining("#"));
-    }
-
-    public void clearCachedObjects() {
-        this.members = null;
+        return country != null && memberIdSet().contains(country.getUuid());
     }
 
     public void addMember(Country country) {
-        var t = new HashSet<>(getMembers());
-        t.add(country);
-        setMembers(t);
+        if (memberIdSet().add(country.getUuid()))
+            members_serialized = UuidSerialization.joinSet(memberIds);
     }
 
     public void removeMember(Country country) {
-        var t = new HashSet<>(getMembers());
-        t.remove(country);
-        setMembers(t);
+        removeMember(country.getUuid());
+    }
+
+    public void removeMember(UUID countryId) {
+        if (memberIdSet().remove(countryId))
+            members_serialized = UuidSerialization.joinSet(memberIds);
     }
 
     public double getCostModifier() {
@@ -162,7 +159,7 @@ public class Treaty implements Identifiable {
     public double getCostFor(Country country) {
         double cost = 0d;
         for (var member : getMembers()) {
-            if (member.equals(country))
+            if (member.getUuid().equals(country.getUuid()))
                 continue;
             cost += member.getUlcinc();
         }

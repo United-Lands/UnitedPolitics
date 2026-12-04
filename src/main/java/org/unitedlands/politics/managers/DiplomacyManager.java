@@ -52,40 +52,63 @@ public class DiplomacyManager {
 
     }
 
-    public double getRemainingDiplomacyPoints(Country country) {
-        var diplomacyPoints = country.getModifiedAttribute("DIPLOMACY", UnitedPoliticsConfig.get().geopolAttributeDefaults().get("DIPLOMACY"));
-        double spentPoints = 0d;
+    public record DiplomacyPoints(double capacity, double ambassadors, double embargoes, double treaties) {
+        public double spent() {
+            return ambassadors + embargoes + treaties;
+        }
 
-        var modifiers = UnitedPoliticsConfig.get().costModifiers();
+        public double remaining() {
+            return capacity - spent();
+        }
+    }
+
+    public DiplomacyPoints getDiplomacyPoints(Country country) {
+        double ambassadorPoints = 0d;
+        double embargoPoints = 0d;
 
         var record = getDiplomacyRecord(country);
         if (record != null) {
-            var ambassadors = record.getAmbassadors();
-            for (var assignedCountry : ambassadors.values()) {
-                spentPoints += modifiers.ambassador() * assignedCountry.getUlcinc();
+            for (var assignedCountry : record.getAmbassadors().values()) {
+                ambassadorPoints += ambassadorCost(assignedCountry);
             }
-            var embargoes = record.getEmbargoes();
-            for (var embargoedCountry : embargoes) {
-                spentPoints += modifiers.embargo() * embargoedCountry.getUlcinc();
+            for (var embargoedCountry : record.getEmbargoes()) {
+                embargoPoints += embargoCost(embargoedCountry);
             }
         }
 
-        var treaties = TreatyManager.instance().getTreaties(country);
-        for (var treaty : treaties) {
-            spentPoints += treaty.getCostFor(country);
+        double treatyPoints = 0d;
+        for (var treaty : TreatyManager.instance().getTreaties(country)) {
+            treatyPoints += treaty.getCostFor(country);
         }
 
-        return diplomacyPoints.getCurrentValue() - spentPoints;
+        return new DiplomacyPoints(getDiplomacyCapacity(country), ambassadorPoints, embargoPoints, treatyPoints);
+    }
+
+    public double getRemainingDiplomacyPoints(Country country) {
+        return getDiplomacyPoints(country).remaining();
+    }
+
+    public double ambassadorCost(Country targetCountry) {
+        return UnitedPoliticsConfig.get().costModifiers().ambassador() * targetCountry.getUlcinc();
+    }
+
+    public double embargoCost(Country targetCountry) {
+        return UnitedPoliticsConfig.get().costModifiers().embargo() * targetCountry.getUlcinc();
+    }
+
+    private double getDiplomacyCapacity(Country country) {
+        var defaults = UnitedPoliticsConfig.get().geopolAttributeDefaults().get("DIPLOMACY");
+        var attribute = country.getModifiedAttribute("DIPLOMACY", defaults);
+        if (attribute == null) {
+            United.logger().warning("No DIPLOMACY attribute for " + country.getName()
+                    + " and no default in geopol-attribute-defaults, using a capacity of 0.", "UnitedPolitics");
+            return 0d;
+        }
+        return attribute.getCurrentValue();
     }
 
     public DiplomacyRecord getDiplomacyRecord(Country country) {
         return diplomacyRecords.get(country.getUuid());
-    }
-
-    public void clearCachedObjects() {
-        for (var record : diplomacyRecords.values()) {
-            record.clearCachedObjects();
-        }
     }
 
     public DiplomacyRecord getOrCreateDiplomacyRecord(Country country) {
@@ -118,25 +141,17 @@ public class DiplomacyManager {
             removeDiplomacyRecord(ownRecord);
 
         for (var record : new ArrayList<>(diplomacyRecords.values())) {
-            boolean changed = false;
-            if (record.isOnEmbargo(country)) {
-                record.removeEmbargo(country);
-                changed = true;
-            }
-            var ambassadorsInCountry = record.getAmbassadors().entrySet().stream()
-                    .filter(e -> e.getValue().equals(country))
-                    .map(Map.Entry::getKey)
-                    .toList();
-            for (var citizen : ambassadorsInCountry) {
-                record.removeAmbassador(citizen);
-                changed = true;
-            }
+            boolean changed = record.removeEmbargo(country.getUuid());
+            changed |= record.removeAmbassadorsIn(country.getUuid());
             if (changed)
                 saveDiplomacyRecord(record);
         }
     }
 
     public void validateAmbassador(Citizen citizen) {
+        if (!isAmbassador(citizen))
+            return;
+
         for (var record : new ArrayList<>(diplomacyRecords.values())) {
             if (!record.isAmbassador(citizen))
                 continue;
