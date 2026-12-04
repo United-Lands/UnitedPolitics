@@ -59,7 +59,7 @@ public class DatabaseManager {
             config.setPassword(password);
 
             // Connection pool settings
-            config.setMaximumPoolSize(10);
+            config.setMaximumPoolSize(6);
             config.setMinimumIdle(2);
             config.setIdleTimeout(600000); // 10 minutes
             config.setMaxLifetime(1800000); // 30 minutes
@@ -152,7 +152,8 @@ public class DatabaseManager {
     }
 
     public void close() {
-        awaitPendingWrites();
+        if (connectionSource != null)
+            BaseDbService.shutdownWriter(connectionSource, 30);
         try {
             if (connectionSource != null) {
                 connectionSource.close();

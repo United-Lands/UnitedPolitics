@@ -13,6 +13,7 @@ errors:
     no-nation-resident: "<error>You're not a resident of a country.</error>"
     citizen-not-found: "<error>Citizen {1} not found.</error>"
     player-only: "<error>This command can only be used by players.</error>"
+    costs-too-high: "<error>You don't have enough diplomacy points (this action costs {1}, but your available points are {2})."
   reputation:
     no-record: "<error>Reputation record not found, use create first.</error>"
     existing-record: "<error>A record with that key already exists, use set, add or remove instead.</error>"
@@ -97,7 +98,7 @@ actorprofile:
   friendlydungeons-line: "<dark_green>{1}</dark_green>"
 
 embargo:
-  confirm: "<warn>Issuing a trade embargo against {1} will block their players from using any shops in your country, and will lead to a significant reputation loss with them. Continue?</warn>"
+  confirm: "<warn>Issuing a trade embargo against {1} will block their players from using any shops in your country, and will lead to a significant reputation loss with them. You will allocate {2} diplomacy points. Continue?</warn>"
   broadcast: <broadcast>{1} has issued a trade embargo against {2}.</broadcast>
   broadcast-lifted: <broadcast>{1} has lifted the trade embargo against {2}.</broadcast>
   list-header: <body><label><b>{1}</b></label> active embargo list:</body>
@@ -106,7 +107,7 @@ embargo:
   active: Your country has been put on a trade embargo by {1}. You are not allowed to use their shops until the embargo is lifted.
 
 ambassador:
-  confirm-sender: "<body>Sending an ambassador to <b>{1}</b> will improve their opinion of your country over time and will cost {2} per day.<br><br>Accept?</body>"
+  confirm-sender: "<body>Sending an ambassador to <b>{1}</b> will improve their opinion of your country over time and will cost {2} per day. You will allocate {3} diplomacy points.<br><br>Accept?</body>"
   confirm-target: "<body><b>{1}</b> wishes to establish diplomatic relations by sending an ambassador to your country. This will improve your opinion of them over time.<br><br>You may choose to evict the ambassador at any time, at the cost of severe damage to your reputation.<br><br>Accept?</body>"
   confirm-recall: "<warn>Recalling your ambassador from <b>{1}</b> will severely hurt their opinion of you. Continue?</warn>"
   broadcast: <broadcast>{1} sent an ambassador to {2}.</broadcast>
@@ -114,6 +115,16 @@ ambassador:
   list-header: <body><label><b>{1}</b></label>'s ambassadors:</body>
   entry: "<body>- <label>{1}</label>: {2}</body>"
   empty: <body><i>No ambassadors found.</i></body>
+
+points:
+  header: "<primary><b>{1}'s Diplomacy Points</b></primary>"
+  capacity: "<body><label><b>Base points</b>:</label> {1}</body>"
+  spending: "<body><label><b>Spending</b>:</label></body>"
+  ambassadors: "   <body><label><b>Ambassdors</b>:</label> {1}</body>"
+  embargoes: "   <body><label><b>Embargoes</b>:</label> {1}</body>"
+  treaties: "   <body><label><b>Treaties</b>:</label> {1}</body>"
+  available: "<body><label><b>Available points</b>:</label> {1}</body>"
+
 
 opinion-details-header: "<error><strikethrough>+|✦                           </strikethrough><bold>[<white> Opinion </white>]</bold><strikethrough>                            |✦+</strikethrough></error><br><gold>{1}'s opinion of {2}:</gold>"
 opinion-details-empty: "<gray><em>They don't have any opinion of {1}.</em></gray>"
@@ -127,6 +138,5 @@ war:
     opinion-too-high: "<yellow>Your population's opinion of {1} is {2}. You can't declare war above an opinion of {3}. Find ways to lower it first.</yellow>"
   invite:
     alliance-required: "You must be in an alliance with the target to invite them to your war."
-    no-defender-faction: "Could not find defender faction."
+    receiver-not-country: "Only countries can be invited to this war."
     treaty-with-enemy: "The country you are trying to invite has active treaties with one or more of your enemies."
-    conquest-attacker-only: "In conquest wars, only the attacker faction can use invitations. Your allies have already been added to your factions."

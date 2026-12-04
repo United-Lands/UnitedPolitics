@@ -15,7 +15,6 @@ import org.unitedlands.wars.classes.war.WarFactionRole;
 import org.unitedlands.wars.classes.wargoal.WarGoal;
 import org.unitedlands.wars.events.WarGoalValidationEvent;
 import org.unitedlands.wars.events.WarInviteEvent;
-import org.unitedlands.wars.events.WarPreRegisterEvent;
 import org.unitedlands.wars.events.WarRegisteredEvent;
 
 @UnitedListener (
@@ -75,41 +74,6 @@ public class WarEventListeners implements Listener {
             return;
         }
 
-    }
-
-    @EventHandler
-    public void onWarPreRegister(WarPreRegisterEvent event) {
-
-        // On war pre-registration, UnitedPolitics is responsible for
-        // automatically adding allies to the defender faction
-
-        var war = event.getWar();
-
-        // Ignore everything that isn't a country-vs-country conflict
-        if (!isCountryConflict(war.getWarGoal()))
-            return;
-
-        var defenderFaction = war.getWarFaction(WarFactionRole.DEFENDER);
-        // If there is no clear defender faction, ignore (e.g. in claim disputes)
-        if (defenderFaction == null) {
-            return;
-        }
-        var defenderCountry = UnitedLandsDataManager.instance().getCountry(defenderFaction.getFactionLeaderId());
-        if (defenderCountry == null) {
-            return;
-        }
-
-        var allianceTreaties = TreatyManager.instance().getTreaties(defenderCountry, TreatyType.ALLIANCE);
-        for (var allianceTreaty : allianceTreaties) {
-            for (var member : allianceTreaty.getMembers()) {
-                if (member.equals(defenderCountry))
-                    continue;
-
-                United.logger()
-                        .info("Auto-adding ally " + member.getName() + " to faction " + defenderFaction.getName());
-                defenderFaction.addCountry(member);
-            }
-        }
     }
 
     private boolean isCountryConflict(WarGoal warGoal) {
@@ -306,10 +270,14 @@ public class WarEventListeners implements Listener {
         // Not all wars allow inviting more towns / nations. Only check for the relevant ones.
         switch (event.getWar().getWarGoal().getId()) {
             case "conquest":
-                validateConquestInvitation(event);
+            case "claim-dispute":
+                validateAllyInvitation(event);
                 break;
             case "revolt":
-                validateRevoltInvitation(event);
+                if (event.getInviter().getRole() == WarFactionRole.DEFENDER)
+                    validateAllyInvitation(event);
+                else
+                    validateRevoltInvitation(event);
                 break;
             default:
                 return;
@@ -317,44 +285,42 @@ public class WarEventListeners implements Listener {
 
     }
 
-    private void validateConquestInvitation(WarInviteEvent event) {
+    private void validateAllyInvitation(WarInviteEvent event) {
 
-        if (event.getInviter().getRole() == WarFactionRole.ATTACKER) {
-            // Attackers in conquest wars can ask their alliance members for assistance
+        // Factions in country conflicts can ask their alliance members for assistance
 
-            var attackingCountry = UnitedLandsDataManager.instance().getCountry(event.getInviter().getFactionLeaderId());
-            if (!TreatyManager.instance().haveTreaty(attackingCountry, (Country) event.getReceiver(), TreatyType.ALLIANCE)) {
-                event.setCancelMessage(United.messenger().get("war.invite.alliance-required"));
-                event.setCancelled(true);
-                return;
-            }
+        if (!(event.getReceiver() instanceof Country receiver)) {
+            event.setCancelMessage(United.messenger().get("war.invite.receiver-not-country"));
+            event.setCancelled(true);
+            return;
+        }
 
-            var defenderFaction = event.getWar().getWarFaction(WarFactionRole.DEFENDER);
-            if (defenderFaction == null) {
-                event.setCancelMessage(United.messenger().get("war.invite.no-defender-faction"));
-                event.setCancelled(true);
-                return;
-            }
+        var invitingCountry = UnitedLandsDataManager.instance().getCountry(event.getInviter().getFactionLeaderId());
+        if (invitingCountry == null || !TreatyManager.instance().haveTreaty(invitingCountry, receiver, TreatyType.ALLIANCE)) {
+            event.setCancelMessage(United.messenger().get("war.invite.alliance-required"));
+            event.setCancelled(true);
+            return;
+        }
 
-            for (var defenderCountry : defenderFaction.getCountries()) {
-                if (TreatyManager.instance().haveAnyTreaty(defenderCountry, (Country) event.getReceiver())) {
+        validateNoTreatyWithEnemies(event, receiver);
+    }
+
+    private void validateNoTreatyWithEnemies(WarInviteEvent event, Country receiver) {
+        for (var faction : event.getWar().getWarFactions()) {
+            if (faction.equals(event.getInviter()))
+                continue;
+            for (var enemyCountry : faction.getCountries()) {
+                if (TreatyManager.instance().haveAnyTreaty(enemyCountry, receiver)) {
                     event.setCancelMessage(United.messenger().get("war.invite.treaty-with-enemy"));
                     event.setCancelled(true);
                     return;
                 }
             }
-            
-
-        } else {
-            event.setCancelMessage(United.messenger().get("war.invite.conquest-attacker-only"));
-            event.setCancelled(true);
-            return;
         }
-
-
     }
 
     private void validateRevoltInvitation(WarInviteEvent event) {
-        
+        if (event.getReceiver() instanceof Country receiver)
+            validateNoTreatyWithEnemies(event, receiver);
     }
 }

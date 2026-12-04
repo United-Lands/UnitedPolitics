@@ -7,6 +7,8 @@ import org.unitedlands.annotations.UnitedSection;
 import org.unitedlands.annotations.UnitedSetting;
 import org.unitedlands.registrars.config.UnitedConfigHandler;
 import org.unitedlands.registrars.config.UnitedConfigs;
+import org.unitedlands.registrars.config.UnitedDynamicSection;
+import org.unitedlands.unitedlands.classes.configs.UnitedLandsConfig.GeopolAttributeDefaults;
 
 @UnitedConfig(file = "config.yml")
 public interface UnitedPoliticsConfig extends UnitedConfigHandler {
@@ -33,11 +35,17 @@ public interface UnitedPoliticsConfig extends UnitedConfigHandler {
     @UnitedSection(key = "ambassadors")
     AmbassadorSettings ambassadors();
 
+    @UnitedSection(key = "geopol-attribute-defaults")
+    UnitedDynamicSection<GeopolAttributeDefaults> geopolAttributeDefaults();
+    
     @UnitedSection (key = "actions")
     ActionSettings actions();
 
     @UnitedSetting(key = "event-keys")
     List<String> eventKeys();
+
+    @UnitedSection (key = "costs-modifiers")
+    CostModifiers costModifiers();
 
     record MysqlSettings(
             @UnitedSetting(key = "host",     def = "localhost")     String host,
@@ -85,5 +93,14 @@ public interface UnitedPoliticsConfig extends UnitedConfigHandler {
         @UnitedSetting(key = "blacklisted-worlds")   List<String> blacklistedWorlds,
         @UnitedSetting(key = "amount", def = "-5")   double amount
     ) { }
+
+    record CostModifiers(
+        @UnitedSetting(key = "ambassador", def = "0.1")   double ambassador,
+        @UnitedSetting(key = "trade-treaty", def = "0.25")   double tradeTreaty,
+        @UnitedSetting(key = "nap-treaty", def = "1")   double napTreaty,
+        @UnitedSetting(key = "alliance-treaty", def = "2.0")   double allianceTreaty,
+        @UnitedSetting(key = "embargo", def = "0.5")   double embargo
+    ) { }
+
 
 }

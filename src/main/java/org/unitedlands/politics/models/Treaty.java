@@ -12,6 +12,7 @@ import org.unitedlands.unitedlands.utils.SerializationUtils;
 
 import org.unitedlands.libs.ormlite.field.DataType;
 import org.unitedlands.libs.ormlite.field.DatabaseField;
+import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.classes.database.Identifiable;
 
 public class Treaty implements Identifiable {
@@ -28,9 +29,13 @@ public class Treaty implements Identifiable {
     @DatabaseField(canBeNull = false, width = 128)
     private String name;
 
+    @DatabaseField(width = 36, canBeNull = false, columnName = "founder_id")
+    private UUID founderId;
+
     @DatabaseField(canBeNull = false, dataType = DataType.LONG_STRING)
     private String members_serialized;
 
+    private transient Country founder;
     private transient Set<Country> members;
 
     @Override
@@ -49,6 +54,36 @@ public class Treaty implements Identifiable {
 
     public void setTimestamp(Long timestamp) {
         this.timestamp = timestamp;
+    }
+
+    public UUID getFounderId() {
+        return founderId;
+    }
+
+    public void setFounderId(UUID founderId) {
+        this.founderId = founderId;
+    }
+
+    public boolean isFounder(Country country) {
+        if (country == null)
+            return false;
+        return country.equals(getFounder());
+    }
+
+    public Country getFounder() {
+        if (founder == null && founderId != null)
+            founder = UnitedLandsDataManager.instance().getCountry(founderId);
+        return founder;
+    }
+
+    public void setFounder(Country founder) {
+        if (founder != null) {
+            this.founder = founder;
+            this.founderId = founder.getUuid();
+        } else {
+            this.founder = null;
+            this.founderId = null;
+        }
     }
 
     public TreatyType getType() {
@@ -113,6 +148,25 @@ public class Treaty implements Identifiable {
         var t = new HashSet<>(getMembers());
         t.remove(country);
         setMembers(t);
+    }
+
+    public double getCostModifier() {
+        return switch (getType()) {
+            case TRADE -> UnitedPoliticsConfig.get().costModifiers().tradeTreaty();
+            case NON_AGGRESSION -> UnitedPoliticsConfig.get().costModifiers().napTreaty();
+            case ALLIANCE -> UnitedPoliticsConfig.get().costModifiers().allianceTreaty();
+            default -> 0d;
+        };
+    }
+
+    public double getCostFor(Country country) {
+        double cost = 0d;
+        for (var member : getMembers()) {
+            if (member.equals(country))
+                continue;
+            cost += member.getUlcinc();
+        }
+        return cost * getCostModifier();
     }
 
 }

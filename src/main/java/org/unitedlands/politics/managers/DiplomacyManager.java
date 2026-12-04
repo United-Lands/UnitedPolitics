@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 
+import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.models.DiplomacyRecord;
 import org.unitedlands.unitedlands.classes.Citizen;
 import org.unitedlands.unitedlands.classes.Country;
@@ -41,6 +42,32 @@ public class DiplomacyManager {
             United.logger().error("Failed to load diplomacy records: " + e.getMessage(), "UnitedPolitics");
         }
 
+    }
+
+    public double getRemainingDiplomacyPoints(Country country) {
+        var diplomacyPoints = country.getModifiedAttribute("DIPLOMACY", UnitedPoliticsConfig.get().geopolAttributeDefaults().get("DIPLOMACY"));
+        double spentPoints = 0d;
+
+        var modifiers = UnitedPoliticsConfig.get().costModifiers();
+
+        var record = getDiplomacyRecord(country);
+        if (record != null) {
+            var ambassadors = record.getAmbassadors();
+            for (var assignedCountry : ambassadors.values()) {
+                spentPoints += modifiers.ambassador() * assignedCountry.getUlcinc();
+            }
+            var embargoes = record.getEmbargoes();
+            for (var embargoedCountry : embargoes) {
+                spentPoints += modifiers.embargo() * embargoedCountry.getUlcinc();
+            }
+        }
+
+        var treaties = TreatyManager.instance().getTreaties(country);
+        for (var treaty : treaties) {
+            spentPoints += treaty.getCostFor(country);
+        }
+
+        return diplomacyPoints.getCurrentValue() - spentPoints;
     }
 
     public DiplomacyRecord getDiplomacyRecord(Country country) {

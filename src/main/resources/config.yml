@@ -45,6 +45,20 @@ total-reputation:
 ambassadors:
   upkeep: 2500
 
+geopol-attribute-defaults:
+  MAX_AMBASSADORS:
+    display: "Maximum ambassadors"
+    current-value: 2
+    max-value: 2
+    min-value: 0
+    daily-change: 0
+  DIPLOMACY:
+    display: "Diplomacy"
+    current-value: 100
+    max-value: 100
+    min-value: 0
+    daily-change: 0
+
 # ************
 # Actions
 # ************
@@ -74,6 +88,20 @@ actions:
       - sample_world
     # Amount of reputation loss for the kill
     amount: -5
+
+# *****************************
+# Diplomatic Cost modifiers
+# *****************************
+
+# Diplomatic costs are calculated as fractions of the target country's
+# ULCINC score, so interacting with a powerful country costs more
+# capacity than interacting with a weak one
+costs-modifiers:
+  ambassador: 0.1
+  trade-treaty: 0.25
+  nap-treaty: 1.0
+  alliance-treaty: 2.0
+  embargo: 0.5
 
 
 # +---------------------------------------------+ #

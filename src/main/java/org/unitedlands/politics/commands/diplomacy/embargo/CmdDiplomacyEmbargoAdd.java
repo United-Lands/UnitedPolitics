@@ -5,6 +5,7 @@ import java.util.List;
 import org.bukkit.command.CommandSender;
 import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.classes.commandhandlers.DiplomacyCommandHandler;
+import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.managers.DiplomacyManager;
 import org.unitedlands.unitedlands.classes.Confirmation;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
@@ -56,6 +57,17 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
             return;
         }
 
+        var costs = UnitedPoliticsConfig.get().costModifiers().embargo() * targetCountry.getUlcinc();
+        var availableDiplomacyPoints = DiplomacyManager.instance().getRemainingDiplomacyPoints(context.country());
+        if (costs > availableDiplomacyPoints) {
+            United.messenger().send(sender, 
+                "errors.general.costs-too-high", 
+                String.format("%.2f", costs),
+                String.format("%.2f", availableDiplomacyPoints)
+            );
+            return;
+        }
+
         var confirmation = new Confirmation("embargo");
         confirmation.setValidator(() -> {
             if (!revalidate(context, "politics.embargo", context.player()))
@@ -73,7 +85,7 @@ public class CmdDiplomacyEmbargoAdd extends DiplomacyCommandHandler {
 
             United.messenger().broadcast("embargo.broadcast", context.country().getDisplayName(), targetCountry.getDisplayName());
         })
-        .setTitle(United.messenger().get("embargo.confirm", targetCountry.getDisplayName()))
+        .setTitle(United.messenger().get("embargo.confirm", targetCountry.getDisplayName(), String.format("%.2f", costs)))
         .setSender(context.player())
         .setReceiver(context.player())
         .send();

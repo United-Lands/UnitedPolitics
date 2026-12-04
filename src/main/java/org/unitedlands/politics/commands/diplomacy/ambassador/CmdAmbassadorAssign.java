@@ -69,6 +69,17 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             return;
         }
 
+        var costs = UnitedPoliticsConfig.get().costModifiers().ambassador() * targetCountry.getUlcinc();
+        var availableDiplomacyPoints = DiplomacyManager.instance().getRemainingDiplomacyPoints(context.country());
+        if (costs > availableDiplomacyPoints) {
+            United.messenger().send(sender, 
+                "errors.general.costs-too-high", 
+                String.format("%.2f", costs),
+                String.format("%.2f", availableDiplomacyPoints)
+            );
+            return;
+        }
+
         if (!checkAssign(sender, context.country(), targetCountry, citizen))
             return;
 
@@ -122,7 +133,8 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
 
         })
         .setTitle(United.messenger().get("ambassador.confirm-sender", targetCountry.getDisplayName(),
-                UnitedLandsEconomyManager.instance().format(UnitedPoliticsConfig.get().ambassadors().upkeep())))
+                UnitedLandsEconomyManager.instance().format(UnitedPoliticsConfig.get().ambassadors().upkeep()),
+                String.format("%.2f", costs)))
         .setSender(context.player())
         .setReceiver(context.player())
         .send();
