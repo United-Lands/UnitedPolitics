@@ -76,6 +76,26 @@ public class DiplomacyCommandHandler implements UnitedCommandExecutor {
         return valid;
     }
 
+    protected boolean holdsPermissionIn(Player player, Country country, String permission) {
+        var playerCountry = UnitedLandsDataManager.instance().getCountry(player);
+        return playerCountry != null && playerCountry.equals(country)
+                && PermissionManager.instance().hasRankPermission(permission, player);
+    }
+
+    protected Player findPermissionHolder(Country country, String permission) {
+        var candidates = country.getOnlinePlayers().stream().filter(p -> holdsPermissionIn(p, country, permission)).toList();
+        if (candidates.isEmpty())
+            return null;
+        var leader = country.getLeader();
+        if (leader != null) {
+            for (var candidate : candidates) {
+                if (candidate.getUniqueId().equals(leader.getUuid()))
+                    return candidate;
+            }
+        }
+        return candidates.get(0);
+    }
+
     protected boolean checkCosts(CommandSender recipient, Country country, double costs) {
         var availableDiplomacyPoints = DiplomacyManager.instance().getRemainingDiplomacyPoints(country);
         if (costs <= availableDiplomacyPoints)

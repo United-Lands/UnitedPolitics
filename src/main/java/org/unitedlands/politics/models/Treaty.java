@@ -166,4 +166,11 @@ public class Treaty implements Identifiable {
         return cost * getCostModifier();
     }
 
+    public double getCostForWith(Country country, Country additionalMember) {
+        double cost = getCostFor(country);
+        if (additionalMember != null && !hasMember(additionalMember) && !additionalMember.getUuid().equals(country.getUuid()))
+            cost += additionalMember.getUlcinc() * getCostModifier();
+        return cost;
+    }
+
 }

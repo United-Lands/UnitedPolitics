@@ -2,7 +2,6 @@ package org.unitedlands.politics.commands.diplomacy.ambassador;
 
 import java.util.List;
 
-import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.unitedlands.annotations.UnitedSubCommand;
@@ -76,35 +75,34 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
         if (!checkAssign(sender, context.country(), targetCountry, citizen))
             return;
 
-        if (findTargetLeader(sender, targetCountry) == null)
+        if (findTargetReceiver(sender, targetCountry) == null)
             return;
 
         Confirmation confirmation = new Confirmation("ambassador-sender");
         confirmation.setValidator(() -> revalidate(context, PERMISSION, context.player())
                 && checkAssign(context.player(), context.country(), targetCountry, citizen)
                 && checkCosts(context.player(), context.country(), DiplomacyManager.instance().ambassadorCost(targetCountry))
-                && findTargetLeader(context.player(), targetCountry) != null);
+                && findTargetReceiver(context.player(), targetCountry) != null);
         confirmation.setRunnable(() -> {
 
-            var targetLeaderPlayer = findTargetLeader(context.player(), targetCountry);
-            if (targetLeaderPlayer == null)
+            var targetPlayer = findTargetReceiver(context.player(), targetCountry);
+            if (targetPlayer == null)
                 return;
 
             Confirmation confirmationTarget = new Confirmation("ambassador-target");
             confirmationTarget.setValidator(() -> {
-                var currentLeader = targetCountry.getLeader();
-                if (currentLeader == null || !currentLeader.getUuid().equals(targetLeaderPlayer.getUniqueId())) {
-                    United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
+                if (!holdsPermissionIn(targetPlayer, targetCountry, PERMISSION)) {
+                    United.messenger().send(targetPlayer, "confirmation.conditions-changed", UnitedLands.instance());
                     return false;
                 }
-                if (!revalidate(context, PERMISSION, targetLeaderPlayer))
+                if (!revalidate(context, PERMISSION, targetPlayer))
                     return false;
                 if (!checkAssign(context.player(), context.country(), targetCountry, citizen)) {
-                    United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
+                    United.messenger().send(targetPlayer, "confirmation.conditions-changed", UnitedLands.instance());
                     return false;
                 }
                 if (!checkCosts(context.player(), context.country(), DiplomacyManager.instance().ambassadorCost(targetCountry))) {
-                    United.messenger().send(targetLeaderPlayer, "confirmation.conditions-changed", UnitedLands.instance());
+                    United.messenger().send(targetPlayer, "confirmation.conditions-changed", UnitedLands.instance());
                     return false;
                 }
                 return true;
@@ -126,7 +124,7 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
             })
             .setTitle(United.messenger().get("ambassador.confirm-target", context.country().getDisplayName()))
             .setSender(context.player())
-            .setReceiver(targetLeaderPlayer)
+            .setReceiver(targetPlayer)
             .send();
 
         })
@@ -165,21 +163,11 @@ public class CmdAmbassadorAssign extends DiplomacyCommandHandler {
         return true;
     }
 
-    private Player findTargetLeader(CommandSender recipient, Country targetCountry) {
-
-        var targetLeader = targetCountry.getLeader();
-        if (targetLeader == null) {
-            United.messenger().send(recipient, "errors.ambassador.target-npc", targetCountry.getName());
-            return null;
-        }
-
-        var targetLeaderPlayer = Bukkit.getPlayer(targetLeader.getUuid());
-        if (targetLeaderPlayer == null || !targetLeaderPlayer.isOnline()) {
-            United.messenger().send(recipient, "errors.ambassador.target-leader-offline", targetCountry.getName());
-            return null;
-        }
-
-        return targetLeaderPlayer;
+    private Player findTargetReceiver(CommandSender recipient, Country targetCountry) {
+        var targetPlayer = findPermissionHolder(targetCountry, PERMISSION);
+        if (targetPlayer == null)
+            United.messenger().send(recipient, "errors.ambassador.target-unavailable", targetCountry.getName());
+        return targetPlayer;
     }
 
 }

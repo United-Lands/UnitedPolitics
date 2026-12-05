@@ -60,6 +60,7 @@ public class CmdAdminTreatyCreate implements UnitedCommandExecutor {
         treaty.setTimestamp(System.currentTimeMillis());
         treaty.setType(type);
         treaty.setName(name);
+        treaty.setFounder(country);
         treaty.addMember(country);
 
         TreatyManager.instance().addTreaty(treaty);

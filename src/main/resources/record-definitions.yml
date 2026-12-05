@@ -69,6 +69,22 @@ record-definitions:
     decay: 1
     default: -25
     ignore-decay-grace-period: true
+  treaty-kicked:
+    display-name: "Treaty expulsion"
+    description: "They expelled a member from a treaty"
+    low-cap: -25
+    high-cap: 0
+    decay: 1
+    default: -25
+    ignore-decay-grace-period: true
+  treaty-left:
+    display-name: "Treaty left"
+    description: "They left a treaty"
+    low-cap: -25
+    high-cap: 0
+    decay: 1
+    default: -25
+    ignore-decay-grace-period: true
 
   # UnitedPolitics default static reputation records
   our-town:

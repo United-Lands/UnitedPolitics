@@ -105,7 +105,9 @@ public class TreatyManager {
 
         List<Treaty> treatiesToRemove = new ArrayList<>();
         for (var treaty : treaties) {
-            if (treaty.hasMember(country)) {
+            if (treaty.isFounder(country)) {
+                treatiesToRemove.add(treaty);
+            } else if (treaty.hasMember(country)) {
                 treaty.removeMember(country.getUuid());
                 if (treaty.getMemberCount() <= 1) {
                     treatiesToRemove.add(treaty);
@@ -118,6 +120,33 @@ public class TreatyManager {
         for (var treatyToRemove : treatiesToRemove) {
             removeTreaty(treatyToRemove);
         }
+    }
+
+    public List<Treaty> getFoundedTreaties(Country country) {
+        return treaties.values().stream().filter(t -> t.isFounder(country)).toList();
+    }
+
+    public boolean isNameTaken(String name) {
+        return treaties.values().stream().anyMatch(t -> t.getName().equalsIgnoreCase(name));
+    }
+
+    public int getMaxTreaties(Country country) {
+        return getAttributeValue(country, "MAX_TREATIES");
+    }
+
+    public int getMaxTreatyMembers(Country country) {
+        return getAttributeValue(country, "MAX_TREATY_MEMBERS");
+    }
+
+    private int getAttributeValue(Country country, String key) {
+        var defaults = UnitedPoliticsConfig.get().geopolAttributeDefaults().get(key);
+        var attribute = country.getModifiedAttribute(key, defaults);
+        if (attribute == null) {
+            United.logger().warning("No " + key + " attribute for " + country.getName()
+                    + " and no default in geopol-attribute-defaults, using a value of 0.", "UnitedPolitics");
+            return 0;
+        }
+        return (int) Math.floor(attribute.getCurrentValue());
     }
 
     public boolean haveAnyTreaty(Country first, Country second) {

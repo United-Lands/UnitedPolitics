@@ -38,6 +38,15 @@ errors:
     unknown-treaty: "<error>No treaty named '{1}' found.</error>"
     name-exists: "<error>A treaty named '{1}' already exists.</error>"
     already-member: "<error>{1} is already a member of this treaty.</error>"
+    not-founder: "<error>Your country is not the founder of {1}.</error>"
+    not-member: "<error>{1} is not a member of {2}.</error>"
+    invalid-name: "<error>'{1}' is not a valid treaty name. Use up to 64 letters, numbers, underscores or dashes.</error>"
+    max-treaties: "<error>{1} has reached its maximum of {2} treaties.</error>"
+    max-members: "<error>{1} has reached its maximum of {2} members.</error>"
+    invite-self: "<error>You can't invite your own country.</error>"
+    kick-self: "<error>You can't kick your own country, dissolve the treaty instead.</error>"
+    founder-leave: "<error>The founder can't leave a treaty, dissolve it instead.</error>"
+    target-unavailable: "<error>Nobody from {1} who can accept treaty invitations is currently online.</error>"
   opinion:
     no-town: '<error>You must be in a town to use this command without a target. Use "/opinion <town/nation> <target_town/target_nation>"</error>'
     target-not-found: "<error>Target {1} not found.</error>"
@@ -59,8 +68,7 @@ errors:
     already-has-ambassador: <error>{1} already has an ambassador in {2}.</error>
     citizen-is-ambassador: <error>{1} is already an ambassador.</error>
     citizen-is-not-ambassador: <error>{1} is not an ambassador.</error>
-    target-npc: <error>{1} has no leader to receive an ambassador.</error>
-    target-leader-offline: <error>The leader of {1} is currently offline and can't receive your ambassador.</error>
+    target-unavailable: <error>Nobody from {1} who can receive ambassadors is currently online.</error>
     same-country: <error>You can't send an ambassador to your own country.</error>
 
 success:
@@ -75,6 +83,9 @@ success:
     broadcast-create: "<aqua>{1} created a new {2} treaty called <b>{3}</b>!</aqua>"
     broadcast-join: "<aqua>{1} just joined <b>{2}</b>!</aqua>"
     broadcast-deleted: "<aqua>The treaty <b>{1}</b> has been dissolved.</aqua>"
+    broadcast-renamed: "<aqua>The treaty <b>{1}</b> has been renamed to <b>{2}</b>.</aqua>"
+    broadcast-kicked: "<aqua>{1} expelled {2} from <b>{3}</b>.</aqua>"
+    broadcast-left: "<aqua>{1} left <b>{2}</b>.</aqua>"
   pay:
     tribute: <success>Successfully paid tribute to {1}.</success>
     propaganda: <success>Successfully paid propaganda against {1}.</success>
@@ -116,6 +127,13 @@ ambassador:
   list-header: <body><label><b>{1}</b></label>'s ambassadors:</body>
   entry: "<body>- <label>{1}</label>: {2}</body>"
   empty: <body><i>No ambassadors found.</i></body>
+
+treaty:
+  confirm-invite-sender: "<body>Inviting <b>{1}</b> to <b>{2}</b> will raise your allocated diplomacy points for this treaty to {3}.<br><br>Send the invitation?</body>"
+  confirm-invite-target: "<body><b>{1}</b> invites your country to join the {2} treaty <b>{3}</b>. Joining will allocate {4} of your diplomacy points.<br><br>Accept?</body>"
+  confirm-dissolve: "<warn>Dissolving <b>{1}</b> will end the treaty for all members. Continue?</warn>"
+  confirm-kick: "<warn>Expelling {1} from <b>{2}</b> will hurt the opinion of you among the treaty members. Continue?</warn>"
+  confirm-leave: "<warn>Leaving <b>{1}</b> will hurt the opinion of you among the remaining treaty members. Continue?</warn>"
 
 points:
   header: "<primary><b>{1}'s Diplomacy Points</b></primary>"
