@@ -5,8 +5,8 @@ import org.bukkit.command.CommandSender;
 import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.classes.commandhandlers.DiplomacyCommandHandler;
 import org.unitedlands.politics.managers.TreatyManager;
+import org.unitedlands.politics.utils.GeopolResolver;
 import org.unitedlands.unitedlands.classes.GeopolObject;
-import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.utils.United;
 
 @UnitedSubCommand(
@@ -22,7 +22,7 @@ public class CmdDiplomacyPayPropaganda extends DiplomacyCommandHandler {
     @Override
     public List<String> handleTab(CommandSender sender, String[] args) {
         if (args.length == 1) {
-            return UnitedLandsDataManager.instance().getCountryNames();
+            return GeopolResolver.countryNames();
         }
         return null;
     }
@@ -39,11 +39,9 @@ public class CmdDiplomacyPayPropaganda extends DiplomacyCommandHandler {
         if (context == null)
             return;
 
-        GeopolObject target = UnitedLandsDataManager.instance().getGeopolObject(args[0]);
-        if (target == null) {
-            United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[0]);
+        GeopolObject target = GeopolResolver.resolve(sender, args[0]);
+        if (target == null)
             return;
-        }
 
         if (target.getUuid().equals(context.country().getUuid())) {
             United.messenger().send(sender, "errors.pay.same-entity");

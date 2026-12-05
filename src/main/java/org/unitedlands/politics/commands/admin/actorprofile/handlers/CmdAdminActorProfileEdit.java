@@ -10,6 +10,7 @@ import org.unitedlands.politics.commands.admin.actorprofile.CmdAdminActorProfile
 import org.unitedlands.politics.integrations.UnitedDungeons.utils.DungeonsActorComponentUtils;
 import org.unitedlands.politics.managers.ActorProfileManager;
 import org.unitedlands.politics.utils.ColorFormatter;
+import org.unitedlands.politics.utils.GeopolResolver;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.unitedlands.classes.GeopolObject;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
@@ -29,10 +30,7 @@ public class CmdAdminActorProfileEdit implements UnitedCommandExecutor {
     @Override
     public List<String> handleTab(CommandSender sender, String[] args) {
         if (args.length == 1) {
-            var names1 = UnitedLandsDataManager.instance().getCountryNames();
-            var names2 = UnitedLandsDataManager.instance().getSettlementNames();
-            names1.addAll(names2);
-            return names1;
+            return GeopolResolver.countryAndSettlementNames();
         }
         return new ArrayList<>();
     }
@@ -49,12 +47,14 @@ public class CmdAdminActorProfileEdit implements UnitedCommandExecutor {
         GeopolObject actor = null;
         try {
             actor = UnitedLandsDataManager.instance().getGeopolObject(UUID.fromString(args[0]));
-        } catch (Exception ignore) {
-            actor = UnitedLandsDataManager.instance().getGeopolObject(args[0]);
-        }
-        if (actor == null) {
-            United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[0]);
-            return;
+            if (actor == null) {
+                United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[0]);
+                return;
+            }
+        } catch (IllegalArgumentException ignore) {
+            actor = GeopolResolver.resolve(sender, args[0]);
+            if (actor == null)
+                return;
         }
 
         var profile = ActorProfileManager.instance().getActorProfile(actor.getUuid());

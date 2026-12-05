@@ -12,6 +12,7 @@ import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.managers.ReputationManager;
 import org.unitedlands.politics.models.ReputationScoreEntry;
 import org.unitedlands.politics.utils.ColorFormatter;
+import org.unitedlands.politics.utils.GeopolResolver;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.unitedlands.classes.GeopolObject;
 import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
@@ -24,10 +25,7 @@ public class CmdOpinion implements UnitedCommandExecutor {
     @Override
     public List<String> handleTab(CommandSender sender, String[] args) {
         if (args.length == 1 || args.length == 2) {
-            var names = UnitedLandsDataManager.instance().getCountryNames();
-            var names2 = UnitedLandsDataManager.instance().getSettlementNames();
-            names.addAll(names2);
-            return names;
+            return GeopolResolver.countryAndSettlementNames();
         }
         return null;
     }
@@ -44,26 +42,21 @@ public class CmdOpinion implements UnitedCommandExecutor {
             return;
         }
 
-        GeopolObject observerObj = UnitedLandsDataManager.instance().getGeopolObject(args[0]);
-        if (observerObj == null) {
-            United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[0]);
+        GeopolObject observerObj = GeopolResolver.resolve(sender, args[0]);
+        if (observerObj == null)
             return;
-        }
 
         GeopolObject subjectObj = null;
         if (args.length == 1) {
             subjectObj = UnitedLandsDataManager.instance().getSettlement((Player) sender);
-        } else if (args.length == 2) {
-            subjectObj = UnitedLandsDataManager.instance().getGeopolObject(args[1]);
-        }
-
-        if (subjectObj == null) {
-            if (args.length == 1) {
+            if (subjectObj == null) {
                 United.messenger().send(sender, "errors.opinion.no-town");
-            } else if (args.length == 2) {
-                United.messenger().send(sender, "errors.opinion.target-not-found", args[1]);
+                return;
             }
-            return;
+        } else {
+            subjectObj = GeopolResolver.resolve(sender, args[1]);
+            if (subjectObj == null)
+                return;
         }
 
         United.messenger().send(sender, "opinion-details-header", false,

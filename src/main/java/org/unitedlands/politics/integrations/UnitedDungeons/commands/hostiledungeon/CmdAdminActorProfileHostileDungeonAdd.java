@@ -9,9 +9,9 @@ import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.dungeons.classes.Dungeon;
 import org.unitedlands.dungeons.managers.DungeonManager;
 import org.unitedlands.politics.managers.ActorProfileManager;
+import org.unitedlands.politics.utils.GeopolResolver;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.unitedlands.classes.GeopolObject;
-import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.utils.United;
 
 @UnitedSubCommand(
@@ -38,11 +38,9 @@ public class CmdAdminActorProfileHostileDungeonAdd implements UnitedCommandExecu
             return;
         }
 
-        GeopolObject actor = UnitedLandsDataManager.instance().getGeopolObject(args[0]);
-        if (actor == null) {
-            United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[0]);
+        GeopolObject actor = GeopolResolver.resolve(sender, args[0]);
+        if (actor == null)
             return;
-        }
 
         var profile = ActorProfileManager.instance().getActorProfile(actor.getUuid());
         if (profile == null) {

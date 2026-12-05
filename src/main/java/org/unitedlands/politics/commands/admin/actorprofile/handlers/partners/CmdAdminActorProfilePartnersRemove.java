@@ -6,9 +6,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.managers.ActorProfileManager;
+import org.unitedlands.politics.utils.GeopolResolver;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.unitedlands.classes.GeopolObject;
-import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.utils.United;
 
 @UnitedSubCommand(
@@ -22,10 +22,7 @@ public class CmdAdminActorProfilePartnersRemove implements UnitedCommandExecutor
     @Override
     public List<String> handleTab(CommandSender sender, String[] args) {
         if (args.length == 2) {
-            var names1 = UnitedLandsDataManager.instance().getCountryNames();
-            var names2 = UnitedLandsDataManager.instance().getSettlementNames();
-            names1.addAll(names2);
-            return names1;
+            return GeopolResolver.countryAndSettlementNames();
         }
         return new ArrayList<>();
     }
@@ -37,11 +34,9 @@ public class CmdAdminActorProfilePartnersRemove implements UnitedCommandExecutor
             return;
         }
 
-        GeopolObject actor = UnitedLandsDataManager.instance().getGeopolObject(args[0]);
-        if (actor == null) {
-            United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[0]);
+        GeopolObject actor = GeopolResolver.resolve(sender, args[0]);
+        if (actor == null)
             return;
-        }
 
         var profile = ActorProfileManager.instance().getActorProfile(actor.getUuid());
         if (profile == null) {
@@ -49,11 +44,9 @@ public class CmdAdminActorProfilePartnersRemove implements UnitedCommandExecutor
             return;
         }
 
-        GeopolObject partner = UnitedLandsDataManager.instance().getGeopolObject(args[1]);
-        if (partner == null) {
-            United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[1]);
+        GeopolObject partner = GeopolResolver.resolve(sender, args[1]);
+        if (partner == null)
             return;
-        }
 
         var actorPartners = profile.getPartners();
         if (actorPartners != null) {

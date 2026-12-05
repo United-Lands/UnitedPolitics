@@ -8,6 +8,7 @@ errors:
   general:
     generic: <error>An error occurred. Please contact an admin or open a ticket on the discord.unitedlands.net.</error>
     geopol-obj-not-found: "<error>'{1}' not found.</error>"
+    geopol-obj-ambiguous: "<error>'{1}' matches more than one entity. Use one of: {2}</error>"
     number-format-error: "<error>'{1}' is not a valid number.</error>"
     db-save-error: "<error>Error while saving.</error>"
     no-nation-resident: "<error>You're not a resident of a country.</error>"

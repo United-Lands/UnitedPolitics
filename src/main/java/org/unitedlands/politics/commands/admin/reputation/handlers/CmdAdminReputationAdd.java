@@ -7,9 +7,9 @@ import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.commands.admin.reputation.CmdAdminReputation;
 import org.unitedlands.politics.managers.ReputationManager;
 import org.unitedlands.politics.models.ReputationScoreEntry;
+import org.unitedlands.politics.utils.GeopolResolver;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.unitedlands.classes.GeopolObject;
-import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.utils.United;
 
 @UnitedSubCommand(
@@ -23,13 +23,10 @@ public class CmdAdminReputationAdd implements UnitedCommandExecutor {
     @Override
     public List<String> handleTab(CommandSender sender, String[] args) {
         if (args.length == 1 || args.length == 2) {
-            var names1 = UnitedLandsDataManager.instance().getCountryNames();
-            var names2 = UnitedLandsDataManager.instance().getSettlementNames();
-            names1.addAll(names2);
-            return names1;
+            return GeopolResolver.countryAndSettlementNames();
         } else if (args.length == 3) {
-            GeopolObject subject = UnitedLandsDataManager.instance().getGeopolObject(args[0]);
-            GeopolObject target = UnitedLandsDataManager.instance().getGeopolObject(args[1]);
+            GeopolObject subject = GeopolResolver.resolveSilently(args[0]);
+            GeopolObject target = GeopolResolver.resolveSilently(args[1]);
             if (subject != null && target != null)
                 return ReputationManager.instance().getReputationKeys(subject.getUuid(),
                         target.getUuid());
@@ -45,17 +42,13 @@ public class CmdAdminReputationAdd implements UnitedCommandExecutor {
             return;
         }
 
-        GeopolObject observer = UnitedLandsDataManager.instance().getGeopolObject(args[0]);
-        if (observer == null) {
-            United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[0]);
+        GeopolObject observer = GeopolResolver.resolve(sender, args[0]);
+        if (observer == null)
             return;
-        }
 
-        GeopolObject subject = UnitedLandsDataManager.instance().getGeopolObject(args[1]);
-        if (subject == null) {
-            United.messenger().send(sender, "errors.general.geopol-obj-not-found", args[1]);
+        GeopolObject subject = GeopolResolver.resolve(sender, args[1]);
+        if (subject == null)
             return;
-        }
 
         var key = args[2];
 

@@ -119,10 +119,21 @@ public class DatabaseManager {
     }
 
     private void applyMigrations(Dao<SchemaVersion, Integer> versionDao, SchemaVersion version) throws SQLException {
-        // Example for future migrations on production server
 
         if (UnitedPoliticsConfig.get().mysql().resetDatabaseOnStart())
             return;
+
+        if (version.getVersion() < 2) {
+            if (tableExists(versionDao, "reputationscoreentry")
+                    && !columnExists(versionDao, "reputationscoreentry", "ignoreDecayGracePeriod")) {
+                versionDao.executeRaw(
+                        "ALTER TABLE `reputationscoreentry` ADD COLUMN `ignoreDecayGracePeriod` BOOLEAN NOT NULL DEFAULT 0;");
+            }
+
+            version.setVersion(2);
+            versionDao.update(version);
+            United.logger().info("Migrated database schema to version 2.", "UnitedPolitics");
+        }
 
         // if (version.getVersion() < 2) {
         // // Migration 1 → 2: Add new field to `PlayerData`
@@ -133,6 +144,18 @@ public class DatabaseManager {
         // version.setVersion(2);
         // versionDao.update(version);
         // }
+    }
+
+    private boolean tableExists(Dao<?, ?> dao, String table) throws SQLException {
+        return dao.queryRawValue(
+                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                table) > 0;
+    }
+
+    private boolean columnExists(Dao<?, ?> dao, String table, String column) throws SQLException {
+        return dao.queryRawValue(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+                table, column) > 0;
     }
 
     public <T, ID> Dao<T, ID> getDao(Class<T> clazz) throws SQLException {
