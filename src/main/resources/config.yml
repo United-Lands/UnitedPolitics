@@ -122,6 +122,15 @@ costs-modifiers:
   alliance-treaty: 2.0
   embargo: 0.5
 
+# Number of new days after which leaving, being expelled from or dissolving a treaty
+# takes effect. Until then, the country stays a full member with all effects in place.
+# Removal happens with the Nth new day, so the real time can be up to one day shorter
+# than the number of days given here. Use 0 for immediate removal.
+treaty-notice-periods:
+  trade-treaty: 7
+  nap-treaty: 7
+  alliance-treaty: 7
+
 
 # +---------------------------------------------+ #
 # |            Default event keys               | #

@@ -48,6 +48,8 @@ errors:
     kick-self: "<error>You can't kick your own country, dissolve the treaty instead.</error>"
     founder-leave: "<error>The founder can't leave a treaty, dissolve it instead.</error>"
     target-unavailable: "<error>Nobody from {1} who can accept treaty invitations is currently online.</error>"
+    dissolving: "<error>{1} is already being dissolved.</error>"
+    exit-pending: "<error>{1} is already leaving {2}.</error>"
   opinion:
     no-town: '<error>You must be in a town to use this command without a target. Use "/opinion <town/nation> <target_town/target_nation>"</error>'
     target-not-found: "<error>Target {1} not found.</error>"
@@ -87,6 +89,10 @@ success:
     broadcast-renamed: "<aqua>The treaty <b>{1}</b> has been renamed to <b>{2}</b>.</aqua>"
     broadcast-kicked: "<aqua>{1} expelled {2} from <b>{3}</b>.</aqua>"
     broadcast-left: "<aqua>{1} left <b>{2}</b>.</aqua>"
+    broadcast-leaving: "<aqua>{1} announced its withdrawal from <b>{2}</b>. It will leave the treaty {3}.</aqua>"
+    broadcast-expelling: "<aqua>{1} announced the expulsion of {2} from <b>{3}</b>. It will be removed {4}.</aqua>"
+    broadcast-dissolving: "<aqua>The treaty <b>{1}</b> is being dissolved and will end {2}.</aqua>"
+    broadcast-exit-complete: "<aqua>{1} is no longer a member of <b>{2}</b>.</aqua>"
   pay:
     tribute: <success>Successfully paid tribute to {1}.</success>
     propaganda: <success>Successfully paid propaganda against {1}.</success>
@@ -132,9 +138,14 @@ ambassador:
 treaty:
   confirm-invite-sender: "<body>Inviting <b>{1}</b> to <b>{2}</b> will raise your allocated diplomacy points for this treaty to {3}.<br><br>Send the invitation?</body>"
   confirm-invite-target: "<body><b>{1}</b> invites your country to join the {2} treaty <b>{3}</b>. Joining will allocate {4} of your diplomacy points.<br><br>Accept?</body>"
-  confirm-dissolve: "<warn>Dissolving <b>{1}</b> will end the treaty for all members. Continue?</warn>"
-  confirm-kick: "<warn>Expelling {1} from <b>{2}</b> will hurt the opinion of you among the treaty members. Continue?</warn>"
-  confirm-leave: "<warn>Leaving <b>{1}</b> will hurt the opinion of you among the remaining treaty members. Continue?</warn>"
+  confirm-dissolve: "<warn>Dissolving <b>{1}</b> will end the treaty for all members. This can't be undone. Continue?</warn>"
+  confirm-kick: "<warn>Expelling {1} from <b>{2}</b> will hurt the opinion of you among the treaty members. This can't be undone. Continue?</warn>"
+  confirm-leave: "<warn>Leaving <b>{1}</b> will hurt the opinion of you among the remaining treaty members. This can't be undone. Continue?</warn>"
+  confirm-dissolve-notice: "<warn>Dissolving <b>{1}</b> will end the treaty for all members {2}. Until then, the treaty stays fully in effect.<br><br><b>This decision is final and can't be undone or cancelled.</b> Continue?</warn>"
+  confirm-kick-notice: "<warn>Expelling {1} from <b>{2}</b> will hurt the opinion of you among the treaty members right away. {1} will be removed {3} and stays a full member until then.<br><br><b>This decision is final and can't be undone or cancelled.</b> Continue?</warn>"
+  confirm-leave-notice: "<warn>Leaving <b>{1}</b> will hurt the opinion of you among the other treaty members right away. Your country will be removed {2} and stays bound by the treaty until then.<br><br><b>This decision is final and can't be undone or cancelled.</b> Continue?</warn>"
+  notice-exact: "after {1} new day(s), in about {2}"
+  notice-range: "after {1} new day(s), between {2} and {1} days from now"
 
 points:
   header: "<primary><b>{1}'s Diplomacy Points</b></primary>"

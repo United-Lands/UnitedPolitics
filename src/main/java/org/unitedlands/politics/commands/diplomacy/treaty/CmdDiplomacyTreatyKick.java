@@ -29,7 +29,7 @@ public class CmdDiplomacyTreatyKick extends TreatyCommandHandler {
             case 2:
                 var treaty = TreatyManager.instance().getTreaty(args[0]);
                 if (treaty != null)
-                    return treaty.getMembers().stream().filter(c -> !treaty.isFounder(c)).map(Country::getName).toList();
+                    return treaty.getMembers().stream().filter(c -> !treaty.isFounder(c) && !treaty.hasPendingExit(c)).map(Country::getName).toList();
                 break;
             default:
                 break;
@@ -69,6 +69,11 @@ public class CmdDiplomacyTreatyKick extends TreatyCommandHandler {
             return;
         }
 
+        if (!checkNotEnding(sender, treaty, targetCountry))
+            return;
+
+        var noticeDays = TreatyManager.instance().getNoticeDays(treaty.getType());
+
         var confirmation = new Confirmation("treaty-kick");
         confirmation.setValidator(() -> {
             if (!revalidateTreaty(context, context.player()))
@@ -76,7 +81,7 @@ public class CmdDiplomacyTreatyKick extends TreatyCommandHandler {
             var current = refetchFoundedTreaty(treaty, context, context.player());
             if (current == null)
                 return false;
-            if (!current.hasMember(targetCountry)) {
+            if (!current.hasMember(targetCountry) || current.hasPendingExit(targetCountry) || current.isDissolving()) {
                 United.messenger().send(context.player(), "confirmation.conditions-changed", UnitedLands.instance());
                 return false;
             }
@@ -87,19 +92,30 @@ public class CmdDiplomacyTreatyKick extends TreatyCommandHandler {
             if (current == null)
                 return;
 
-            current.removeMember(targetCountry);
-            TreatyManager.instance().updateTreaty(current);
-
-            applyPenalty(targetCountry, context.country(), "treaty-kicked");
             for (var member : current.getMembers()) {
                 if (!member.equals(context.country()))
                     applyPenalty(member, context.country(), "treaty-kicked");
             }
 
-            United.messenger().broadcast("success.treaty.broadcast-kicked", context.country().getDisplayName(),
-                    targetCountry.getDisplayName(), current.getCleanName());
+            if (noticeDays <= 0) {
+                current.removeMember(targetCountry);
+                TreatyManager.instance().updateTreaty(current);
+                United.messenger().broadcast("success.treaty.broadcast-kicked", context.country().getDisplayName(),
+                        targetCountry.getDisplayName(), current.getCleanName());
+                return;
+            }
+
+            current.setPendingExit(targetCountry, noticeDays);
+            TreatyManager.instance().updateTreaty(current);
+
+            United.messenger().broadcast("success.treaty.broadcast-expelling", context.country().getDisplayName(),
+                    targetCountry.getDisplayName(), current.getCleanName(),
+                    TreatyManager.instance().describeNoticePeriod(noticeDays));
         })
-        .setTitle(United.messenger().get("treaty.confirm-kick", targetCountry.getDisplayName(), treaty.getCleanName()))
+        .setTitle(noticeDays <= 0
+                ? United.messenger().get("treaty.confirm-kick", targetCountry.getDisplayName(), treaty.getCleanName())
+                : United.messenger().get("treaty.confirm-kick-notice", targetCountry.getDisplayName(), treaty.getCleanName(),
+                        TreatyManager.instance().describeNoticePeriod(noticeDays)))
         .setSender(context.player())
         .setReceiver(context.player())
         .send();

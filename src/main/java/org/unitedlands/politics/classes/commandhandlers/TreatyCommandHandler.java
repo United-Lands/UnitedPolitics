@@ -84,6 +84,24 @@ public class TreatyCommandHandler extends DiplomacyCommandHandler {
         return true;
     }
 
+    protected boolean checkNotDissolving(CommandSender recipient, Treaty treaty) {
+        if (treaty.isDissolving()) {
+            United.messenger().send(recipient, "errors.treaty.dissolving", treaty.getCleanName());
+            return false;
+        }
+        return true;
+    }
+
+    protected boolean checkNotEnding(CommandSender recipient, Treaty treaty, Country country) {
+        if (!checkNotDissolving(recipient, treaty))
+            return false;
+        if (treaty.hasPendingExit(country)) {
+            United.messenger().send(recipient, "errors.treaty.exit-pending", country.getDisplayName(), treaty.getCleanName());
+            return false;
+        }
+        return true;
+    }
+
     protected Player findTreatyManager(CommandSender recipient, Country country) {
         var player = findPermissionHolder(country, PERMISSION);
         if (player == null)

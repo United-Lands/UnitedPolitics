@@ -7,6 +7,7 @@ import org.bukkit.command.CommandSender;
 import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.commands.CmdAdmin;
 import org.unitedlands.politics.managers.ReputationManager;
+import org.unitedlands.politics.managers.TreatyManager;
 import org.unitedlands.registrars.command.UnitedCommandExecutor;
 import org.unitedlands.utils.United;
 
@@ -25,6 +26,7 @@ public class CmdAdminForceNewDay implements UnitedCommandExecutor {
     public void handleCommand(CommandSender sender, String[] args) {
 
         ReputationManager.instance().doReputationDecay();
+        TreatyManager.instance().processNoticePeriods();
 
         United.messenger().send(sender, "forced-new-day");
     }

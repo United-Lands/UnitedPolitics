@@ -1,7 +1,10 @@
 package org.unitedlands.politics.models;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -34,6 +37,14 @@ public class Treaty implements Identifiable {
     private String members_serialized;
 
     private transient Set<UUID> memberIds;
+
+    @DatabaseField(canBeNull = true, dataType = DataType.LONG_STRING, columnName = "pending_exits_serialized")
+    private String pendingExitsSerialized;
+
+    private transient Map<UUID, Integer> pendingExits;
+
+    @DatabaseField(canBeNull = true, columnName = "dissolve_in_days")
+    private Integer dissolveInDays;
 
     @Override
     public UUID getUuid() {
@@ -145,6 +156,65 @@ public class Treaty implements Identifiable {
     public void removeMember(UUID countryId) {
         if (memberIdSet().remove(countryId))
             members_serialized = UuidSerialization.joinSet(memberIds);
+        clearPendingExit(countryId);
+    }
+
+    private Map<UUID, Integer> pendingExitMap() {
+        if (pendingExits == null)
+            pendingExits = UuidSerialization.parseIntMap(pendingExitsSerialized);
+        return pendingExits;
+    }
+
+    private void writePendingExits() {
+        pendingExitsSerialized = pendingExits.isEmpty() ? null : UuidSerialization.joinIntMap(pendingExits);
+    }
+
+    public Map<UUID, Integer> getPendingExits() {
+        return Collections.unmodifiableMap(pendingExitMap());
+    }
+
+    public boolean hasPendingExit(Country country) {
+        return country != null && pendingExitMap().containsKey(country.getUuid());
+    }
+
+    public Integer getPendingExitDays(Country country) {
+        return country == null ? null : pendingExitMap().get(country.getUuid());
+    }
+
+    public void setPendingExit(Country country, int days) {
+        pendingExitMap().put(country.getUuid(), days);
+        writePendingExits();
+    }
+
+    public void clearPendingExit(UUID countryId) {
+        if (pendingExitMap().remove(countryId) != null)
+            writePendingExits();
+    }
+
+    public Integer getDissolveInDays() {
+        return dissolveInDays;
+    }
+
+    public void setDissolveInDays(Integer dissolveInDays) {
+        this.dissolveInDays = dissolveInDays;
+    }
+
+    public boolean isDissolving() {
+        return dissolveInDays != null;
+    }
+
+    public List<UUID> advancePendingExits() {
+        List<UUID> due = new ArrayList<>();
+        if (pendingExitMap().isEmpty())
+            return due;
+        for (var entry : pendingExits.entrySet()) {
+            int remaining = entry.getValue() - 1;
+            entry.setValue(remaining);
+            if (remaining <= 0)
+                due.add(entry.getKey());
+        }
+        writePendingExits();
+        return due;
     }
 
     public double getCostModifier() {

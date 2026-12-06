@@ -135,6 +135,19 @@ public class DatabaseManager {
             United.logger().info("Migrated database schema to version 2.", "UnitedPolitics");
         }
 
+        if (version.getVersion() < 3) {
+            if (tableExists(versionDao, "treaty")) {
+                if (!columnExists(versionDao, "treaty", "pending_exits_serialized"))
+                    versionDao.executeRaw("ALTER TABLE `treaty` ADD COLUMN `pending_exits_serialized` LONGTEXT NULL;");
+                if (!columnExists(versionDao, "treaty", "dissolve_in_days"))
+                    versionDao.executeRaw("ALTER TABLE `treaty` ADD COLUMN `dissolve_in_days` INTEGER NULL;");
+            }
+
+            version.setVersion(3);
+            versionDao.update(version);
+            United.logger().info("Migrated database schema to version 3.", "UnitedPolitics");
+        }
+
         // if (version.getVersion() < 2) {
         // // Migration 1 → 2: Add new field to `PlayerData`
 

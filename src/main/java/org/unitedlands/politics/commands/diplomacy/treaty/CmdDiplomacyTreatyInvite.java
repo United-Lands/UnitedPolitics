@@ -143,6 +143,9 @@ public class CmdDiplomacyTreatyInvite extends TreatyCommandHandler {
             return false;
         }
 
+        if (!checkNotDissolving(recipient, treaty))
+            return false;
+
         if (treaty.hasMember(targetCountry)) {
             United.messenger().send(recipient, "errors.treaty.already-member", targetCountry.getDisplayName());
             return false;

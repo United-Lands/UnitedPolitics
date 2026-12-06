@@ -48,6 +48,34 @@ final class UuidSerialization {
         return result;
     }
 
+    static Map<UUID, Integer> parseIntMap(String serialized) {
+        Map<UUID, Integer> result = new LinkedHashMap<>();
+        if (serialized == null || serialized.isBlank())
+            return result;
+        for (var entry : serialized.split(ENTRY_SEPARATOR)) {
+            var parts = entry.split(PAIR_SEPARATOR);
+            if (parts.length != 2) {
+                United.logger().warning("Skipping invalid UUID map entry '" + entry + "'.", "UnitedPolitics");
+                continue;
+            }
+            var key = parseUuid(parts[0]);
+            if (key == null)
+                continue;
+            try {
+                result.put(key, Integer.parseInt(parts[1].trim()));
+            } catch (NumberFormatException ex) {
+                United.logger().warning("Skipping invalid number in UUID map entry '" + entry + "'.", "UnitedPolitics");
+            }
+        }
+        return result;
+    }
+
+    static String joinIntMap(Map<UUID, Integer> values) {
+        return values.entrySet().stream()
+                .map(e -> e.getKey() + PAIR_SEPARATOR + e.getValue())
+                .collect(Collectors.joining(ENTRY_SEPARATOR));
+    }
+
     static String joinSet(Collection<UUID> ids) {
         return ids.stream().map(UUID::toString).collect(Collectors.joining(ENTRY_SEPARATOR));
     }

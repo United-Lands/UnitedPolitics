@@ -15,7 +15,10 @@ import org.unitedlands.politics.models.TreatyType;
 import org.unitedlands.unitedlands.classes.BankRecordTransactionType;
 import org.unitedlands.unitedlands.classes.Country;
 import org.unitedlands.unitedlands.classes.GeopolObject;
+import org.unitedlands.unitedlands.classes.configs.UnitedLandsConfig;
+import org.unitedlands.unitedlands.managers.UnitedLandsDataManager;
 import org.unitedlands.unitedlands.managers.UnitedLandsEconomyManager;
+import org.unitedlands.unitedlands.schedulers.NewDayScheduler;
 import org.unitedlands.utils.United;
 
 public class TreatyManager {
@@ -147,6 +150,60 @@ public class TreatyManager {
             return 0;
         }
         return (int) Math.floor(attribute.getCurrentValue());
+    }
+
+    public int getNoticeDays(TreatyType type) {
+        var periods = UnitedPoliticsConfig.get().treatyNoticePeriods();
+        int days = switch (type) {
+            case TRADE -> periods.tradeTreaty();
+            case NON_AGGRESSION -> periods.napTreaty();
+            case ALLIANCE -> periods.allianceTreaty();
+            default -> 0;
+        };
+        return Math.max(0, days);
+    }
+
+    public String describeNoticePeriod(int days) {
+        var newDay = UnitedLandsConfig.get().general().newDay();
+        var scheduler = NewDayScheduler.instance();
+        if (!newDay.useInterval() && scheduler != null) {
+            try {
+                long seconds = scheduler.getSecondsUntilTime(newDay.newDayTime()) + (days - 1) * 86400L;
+                return United.messenger().get("treaty.notice-exact", String.valueOf(days),
+                        United.formatter().formatDuration(seconds * 1000L));
+            } catch (IllegalArgumentException ex) {
+                United.logger().warning("Could not determine the time of the next new day: " + ex.getMessage(), "UnitedPolitics");
+            }
+        }
+        return United.messenger().get("treaty.notice-range", String.valueOf(days), String.valueOf(days - 1));
+    }
+
+    public void processNoticePeriods() {
+        for (var treaty : new ArrayList<>(treaties.values())) {
+
+            if (treaty.isDissolving()) {
+                int remaining = treaty.getDissolveInDays() - 1;
+                if (remaining <= 0) {
+                    removeTreaty(treaty);
+                    United.messenger().broadcast("success.treaty.broadcast-deleted", treaty.getCleanName());
+                    continue;
+                }
+                treaty.setDissolveInDays(remaining);
+                updateTreaty(treaty);
+            }
+
+            if (treaty.getPendingExits().isEmpty())
+                continue;
+
+            var dataManager = UnitedLandsDataManager.instance();
+            for (var countryId : treaty.advancePendingExits()) {
+                treaty.removeMember(countryId);
+                var country = dataManager.getCountry(countryId);
+                if (country != null)
+                    United.messenger().broadcast("success.treaty.broadcast-exit-complete", country.getDisplayName(), treaty.getCleanName());
+            }
+            updateTreaty(treaty);
+        }
     }
 
     public boolean haveAnyTreaty(Country first, Country second) {

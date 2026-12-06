@@ -53,6 +53,9 @@ public interface UnitedPoliticsConfig extends UnitedConfigHandler {
     @UnitedSection (key = "costs-modifiers")
     CostModifiers costModifiers();
 
+    @UnitedSection (key = "treaty-notice-periods")
+    TreatyNoticePeriods treatyNoticePeriods();
+
     record MysqlSettings(
             @UnitedSetting(key = "host",     def = "localhost")     String host,
             @UnitedSetting(key = "port",     def = "3306")          int    port,
@@ -106,6 +109,12 @@ public interface UnitedPoliticsConfig extends UnitedConfigHandler {
         @UnitedSetting(key = "nap-treaty", def = "1")   double napTreaty,
         @UnitedSetting(key = "alliance-treaty", def = "2.0")   double allianceTreaty,
         @UnitedSetting(key = "embargo", def = "0.5")   double embargo
+    ) { }
+
+    record TreatyNoticePeriods(
+        @UnitedSetting(key = "trade-treaty", def = "1")   int tradeTreaty,
+        @UnitedSetting(key = "nap-treaty", def = "3")   int napTreaty,
+        @UnitedSetting(key = "alliance-treaty", def = "3")   int allianceTreaty
     ) { }
 
 

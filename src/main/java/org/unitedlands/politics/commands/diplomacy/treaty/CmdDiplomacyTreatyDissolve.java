@@ -6,6 +6,7 @@ import org.bukkit.command.CommandSender;
 import org.unitedlands.annotations.UnitedSubCommand;
 import org.unitedlands.politics.classes.commandhandlers.TreatyCommandHandler;
 import org.unitedlands.politics.managers.TreatyManager;
+import org.unitedlands.unitedlands.UnitedLands;
 import org.unitedlands.unitedlands.classes.Confirmation;
 import org.unitedlands.utils.United;
 
@@ -42,19 +43,45 @@ public class CmdDiplomacyTreatyDissolve extends TreatyCommandHandler {
         if (treaty == null)
             return;
 
+        if (!checkNotDissolving(sender, treaty))
+            return;
+
+        var noticeDays = TreatyManager.instance().getNoticeDays(treaty.getType());
+
         var confirmation = new Confirmation("treaty-dissolve");
-        confirmation.setValidator(() -> revalidateTreaty(context, context.player())
-                && refetchFoundedTreaty(treaty, context, context.player()) != null);
+        confirmation.setValidator(() -> {
+            if (!revalidateTreaty(context, context.player()))
+                return false;
+            var current = refetchFoundedTreaty(treaty, context, context.player());
+            if (current == null)
+                return false;
+            if (current.isDissolving()) {
+                United.messenger().send(context.player(), "confirmation.conditions-changed", UnitedLands.instance());
+                return false;
+            }
+            return true;
+        });
         confirmation.setRunnable(() -> {
             var current = TreatyManager.instance().getTreaty(treaty.getUuid());
             if (current == null)
                 return;
 
-            TreatyManager.instance().removeTreaty(current);
+            if (noticeDays <= 0) {
+                TreatyManager.instance().removeTreaty(current);
+                United.messenger().broadcast("success.treaty.broadcast-deleted", current.getCleanName());
+                return;
+            }
 
-            United.messenger().broadcast("success.treaty.broadcast-deleted", current.getCleanName());
+            current.setDissolveInDays(noticeDays);
+            TreatyManager.instance().updateTreaty(current);
+
+            United.messenger().broadcast("success.treaty.broadcast-dissolving", current.getCleanName(),
+                    TreatyManager.instance().describeNoticePeriod(noticeDays));
         })
-        .setTitle(United.messenger().get("treaty.confirm-dissolve", treaty.getCleanName()))
+        .setTitle(noticeDays <= 0
+                ? United.messenger().get("treaty.confirm-dissolve", treaty.getCleanName())
+                : United.messenger().get("treaty.confirm-dissolve-notice", treaty.getCleanName(),
+                        TreatyManager.instance().describeNoticePeriod(noticeDays)))
         .setSender(context.player())
         .setReceiver(context.player())
         .send();
