@@ -97,11 +97,10 @@ public class DiplomacyManager {
     }
 
     private double getDiplomacyCapacity(Country country) {
-        var defaults = UnitedPoliticsConfig.get().geopolAttributeDefaults().get("DIPLOMACY");
-        var attribute = country.getModifiedAttribute("DIPLOMACY", defaults);
+        var attribute = country.getModifiedAttribute("DIPLOMACY");
         if (attribute == null) {
             United.logger().warning("No DIPLOMACY attribute for " + country.getName()
-                    + " and no default in geopol-attribute-defaults, using a capacity of 0.", "UnitedPolitics");
+                    + ", it is not defined in geopol-attribute-defaults. Using a capacity of 0.", "UnitedPolitics");
             return 0d;
         }
         return attribute.getCurrentValue();

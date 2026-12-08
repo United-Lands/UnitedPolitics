@@ -5,11 +5,14 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.unitedlands.libs.ormlite.logger.LoggerFactory;
 import org.unitedlands.libs.ormlite.logger.NullLogBackend;
+import org.unitedlands.politics.classes.configs.UnitedPoliticsConfig;
 import org.unitedlands.politics.managers.ActorProfileManager;
 import org.unitedlands.politics.managers.DatabaseManager;
 import org.unitedlands.politics.managers.DiplomacyManager;
 import org.unitedlands.politics.managers.ReputationManager;
 import org.unitedlands.politics.managers.TreatyManager;
+import org.unitedlands.unitedlands.classes.GeopolAttributeScope;
+import org.unitedlands.unitedlands.managers.GeopolAttributeManager;
 import org.unitedlands.utils.United;
 
 public class UnitedPolitics extends JavaPlugin {
@@ -37,6 +40,8 @@ public class UnitedPolitics extends JavaPlugin {
         saveDefaultConfig();
 
         loadManagers();
+
+        registerGeopolAttributes();
 
         if (!databaseManager.initialize()) {
             United.logger().error("Database unavailable, disabling UnitedPolitics.", "UnitedPolitics");
@@ -68,6 +73,12 @@ public class UnitedPolitics extends JavaPlugin {
         new TreatyManager(databaseManager);
         new ActorProfileManager(databaseManager);
         new DiplomacyManager(databaseManager);
+    }
+
+    public void registerGeopolAttributes() {
+        var manager = GeopolAttributeManager.instance();
+        manager.unregisterAll(this);
+        manager.register(this, GeopolAttributeScope.COUNTRY, UnitedPoliticsConfig.get().geopolAttributeDefaults());
     }
 
     private void loadIntegrations() {

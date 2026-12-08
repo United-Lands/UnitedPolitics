@@ -54,29 +54,25 @@ ambassadors:
 
 geopol-attribute-defaults:
   MAX_AMBASSADORS:
-    display: "Maximum ambassadors"
-    current-value: 2
-    max-value: 2
-    min-value: 0
+    start-value: 2
     daily-change: 0
+    daily-change-floor: 0
+    daily-change-ceiling: 2
   DIPLOMACY:
-    display: "Diplomacy"
-    current-value: 100
-    max-value: 100
-    min-value: 0
+    start-value: 100
     daily-change: 0
+    daily-change-floor: 0
+    daily-change-ceiling: 100
   MAX_TREATIES:
-    display: "Maximum treaties"
-    current-value: 3
-    max-value: 3
-    min-value: 0
+    start-value: 3
     daily-change: 0
+    daily-change-floor: 0
+    daily-change-ceiling: 3
   MAX_TREATY_MEMBERS:
-    display: "Maximum treaty members"
-    current-value: 3
-    max-value: 3
-    min-value: 0
+    start-value: 3
     daily-change: 0
+    daily-change-floor: 0
+    daily-change-ceiling: 3
 
 # ************
 # Actions

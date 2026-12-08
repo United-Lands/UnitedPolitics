@@ -34,6 +34,7 @@ public class CmdAdminReload implements UnitedCommandExecutor {
 
         UnitedMessagesRegistrar.reload(UnitedPolitics.instance());
         UnitedPoliticsConfig.get().reload();
+        UnitedPolitics.instance().registerGeopolAttributes();
         RecordDefinitionConfig.get().reload();
         IntegrationsConfig.get().reload();
         

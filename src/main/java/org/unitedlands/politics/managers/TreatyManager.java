@@ -142,11 +142,10 @@ public class TreatyManager {
     }
 
     private int getAttributeValue(Country country, String key) {
-        var defaults = UnitedPoliticsConfig.get().geopolAttributeDefaults().get(key);
-        var attribute = country.getModifiedAttribute(key, defaults);
+        var attribute = country.getModifiedAttribute(key);
         if (attribute == null) {
             United.logger().warning("No " + key + " attribute for " + country.getName()
-                    + " and no default in geopol-attribute-defaults, using a value of 0.", "UnitedPolitics");
+                    + ", it is not defined in geopol-attribute-defaults. Using a value of 0.", "UnitedPolitics");
             return 0;
         }
         return (int) Math.floor(attribute.getCurrentValue());

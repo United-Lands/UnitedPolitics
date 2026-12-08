@@ -157,6 +157,12 @@ points:
   available: "<body><label><b>Available points</b>:</label> {1}</body>"
 
 
+geopol-attributes:
+  MAX_AMBASSADORS: "Maximum ambassadors"
+  DIPLOMACY: "Diplomacy"
+  MAX_TREATIES: "Maximum treaties"
+  MAX_TREATY_MEMBERS: "Maximum treaty members"
+
 opinion-details-header: "<error><strikethrough>+|✦                           </strikethrough><bold>[<white> Opinion </white>]</bold><strikethrough>                            |✦+</strikethrough></error><br><gold>{1}'s opinion of {2}:</gold>"
 opinion-details-empty: "<gray><em>They don't have any opinion of {1}.</em></gray>"
 opinion-details-entry: "<gray><bold>{1}</bold>: {2} ({3})</gray>"
